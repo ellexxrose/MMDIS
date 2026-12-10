@@ -204,77 +204,62 @@ const initializeMap = async () => {
     },
 
     onEachFeature: (feature, layer) => {
-        const properties = feature.properties ?? {}
+      const properties = feature.properties ?? {}
 
-        layer.bindPopup(createPopup(properties))
+      layer.bindPopup(createPopup(properties))
 
-        layer.on('popupopen', (event) => {
-          const popupElement = event.popup.getElement()
+      layer.on('popupopen', (event) => {
+        const popupElement = event.popup.getElement()
 
-          const button = popupElement?.querySelector(
-            '.more-info-btn'
-          )
+        const button = popupElement?.querySelector(
+          '.more-info-btn'
+        )
 
-          if (!button) return
+        if (!button) return
 
-          button.onclick = () => {
-            const mmdisId = String(button.dataset.mmdisId || '')
+        button.onclick = () => {
+          const mmdisId = String(
+            button.dataset.mmdisId || ''
+          ).trim()
 
-            // Remove previous highlight
-            document
-              .querySelectorAll('.highlighted-row')
-              .forEach((row) => {
-                row.classList.remove('highlighted-row')
-              })
-
-            // Find the matching table row
-            const tableRow = document.getElementById(
-              `isag-row-${mmdisId}`
-            )
-
-            if (!tableRow) {
-              console.warn(
-                `No table row found for Application ID: ${mmdisId}`
-              )
-              return
-            }
-
-            tableRow.classList.add('highlighted-row')
-
-            tableRow.scrollIntoView({
-              behavior: 'smooth',
-              block: 'center',
-            })
-
-            // Remove highlight after 3 seconds
-            window.setTimeout(() => {
-              tableRow.classList.remove('highlighted-row')
-            }, 3000)
+          if (!mmdisId || mmdisId === '—') {
+            console.warn('Invalid Application ID')
+            return
           }
-        })
-        layer.on({
+
+          window.dispatchEvent(
+            new CustomEvent('isag-more-info', {
+              detail: {
+                mmdisId: mmdisId,
+              },
+            })
+          )
+        }
+      })
+
+      layer.on({
         mouseover(event) {
-            event.target.setStyle({
+          event.target.setStyle({
             color: '#1d4ed8',
             weight: 7,
             fillColor: '#38bdf8',
             fillOpacity: 1,
-            })
+          })
 
-            event.target.bringToFront()
+          event.target.bringToFront()
         },
 
         mouseout(event) {
-            parcelLayer.resetStyle(event.target)
+          parcelLayer.resetStyle(event.target)
         },
 
         click(event) {
-            map.fitBounds(event.target.getBounds(), {
+          map.fitBounds(event.target.getBounds(), {
             padding: [80, 80],
             maxZoom: 16,
-            })
+          })
         },
-        })
+      })
     },
     }).addTo(map)
 

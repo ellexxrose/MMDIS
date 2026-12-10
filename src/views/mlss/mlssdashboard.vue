@@ -28,19 +28,33 @@
       </select>
     </div>
     
-    <!-- Chart Section -->
-    <div class="flex w-full shadow-xl" style="margin-top: 20px ;">
-      <!-- Left Content Section: Area Status Clearance -->
-      <div class="flex flex-col bg-white text-gray-700 w-6/12 p-2">
-        <!-- Bar Chart Section -->
-        <div class="pt-6">
-          <MonthBarChart :monthlyTotals="combinedMonthlyTotals" />
+    <!-- Map and Chart Dashboard Section -->
+    <div
+      class="dashboard-grid"
+      style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; margin: 20px 16px 0; align-items: stretch;"
+    >
+      <!-- LEFT: ISAG polygon map -->
+      <div
+        class="dashboard-map bg-white rounded-lg shadow-md p-3"
+        style="display: flex; flex-direction: column; min-width: 0; height: 640px; box-sizing: border-box; overflow: hidden;"
+      >
+        <h2 class="text-lg font-semibold text-green-800 mb-3">
+          Industrial Sand and Gravel (ISAG) Map
+        </h2>
+        <div class="dashboard-map-body" style="flex: 1; min-height: 0; min-width: 0; position: relative; isolation: isolate;">
+          <ISAGMap />
         </div>
       </div>
 
-      <!-- Right Content Section: Pie Chart -->
-      <div class="flex flex-col bg-white text-gray-700 w-6/12 p-2">
-        <div class="py-6 grid place-items-center w-full">
+      <!-- RIGHT: two stacked charts -->
+      <div
+        class="dashboard-charts"
+        style="display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 16px; min-width: 0; height: 640px;"
+      >
+        <div class="dashboard-chart bg-white rounded-lg shadow-md p-3" style="display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; overflow: hidden;">
+          <MonthBarChart :monthlyTotals="combinedMonthlyTotals" />
+        </div>
+        <div class="dashboard-chart bg-white rounded-lg shadow-md p-3" style="display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; overflow: hidden;">
           <PieChart
             :key="pieChartKey"
             :provinceData="combinedProvinceData"
@@ -237,10 +251,12 @@ import axios from 'axios';
 import router from '../../router';
 import { API_BASE_URL } from '../../config'
 import ASCForm from "./ASC/ASCForm.vue";
+import ISAGMap from "./maps/ISAGMap.vue";
 
 export default {
   components: {
     ASCForm,
+    ISAGMap,
     Header,
     UserBtn,
     MonthBarChart,
@@ -719,6 +735,29 @@ export default {
   },
 
   methods: {
+    highlightIsagRow(event) {
+        this.highlightedIsagId = String(event.detail.mmdisId)
+
+        document
+          .getElementById('isagDetailsTable')
+          ?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'start',
+          })
+
+        setTimeout(() => {
+          this.highlightedIsagId = null
+        }, 3000)
+    },
+    openIsagDetails(event) {
+      const id = event.detail?.mmdisId;
+      if (id == null || id === '') return;
+      this.$router.push({
+        path: '/mlss/ISAG',
+        query: { highlight: String(id) }
+      });
+    },
+
     
     openASC(caseType) {
       this.selectedCaseType = caseType;
@@ -856,6 +895,43 @@ export default {
     this.fetchISAG();
     this.fetchQUARRY();
     this.fetchMOEP();
+    window.addEventListener('isag-more-info', this.openIsagDetails);
+    
+  },
+  beforeUnmount() {
+    window.removeEventListener('isag-more-info', this.openIsagDetails);
   },
 };
 </script>
+
+<style scoped>
+.dashboard-map-body > :deep(*) {
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+}
+.dashboard-map-body :deep(.leaflet-container) {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100%;
+}
+.dashboard-chart > :deep(*) {
+  width: 100% !important;
+  min-width: 0;
+  max-width: 100%;
+  max-height: 100%;
+  box-sizing: border-box;
+}
+.dashboard-chart :deep(canvas) {
+  max-width: 100% !important;
+  max-height: 280px !important;
+  object-fit: contain;
+}
+@media (max-width: 700px) {
+  .dashboard-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .dashboard-map { height: 450px !important; }
+  .dashboard-charts { height: 640px !important; }
+}
+</style>

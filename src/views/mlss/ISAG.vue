@@ -13,9 +13,6 @@
       <h1 class="text-4xl">Area Status Clearance</h1>
       <h2 class="text-2xl">Industrial Sand and Gravel</h2>
     </div>
-    <div class="mx-6 my-6">
-      <ISAGMap />
-    </div>
     <!-- Chart Section -->
     <div v-if="!isViewer" class="flex w-full shadow-xl">
       <!-- Left Content Section: Area Status Clearance -->
@@ -417,11 +414,10 @@ import PieChart from '../../components/byprovince-piechart.vue';
 import axios from 'axios';
 import debounce from 'lodash/debounce';
 import { API_BASE_URL } from '../../config';
-import ISAGMap from './maps/ISAGMap.vue'
 
 
 export default {
-  components: { Header, UserBtn, MonthBarChart, PieChart,  ISAGMap},
+  components: { Header, UserBtn, MonthBarChart, PieChart },
   data() {
     return {
     isag: [],
@@ -568,19 +564,48 @@ export default {
   },
 
   methods: {
-      highlightIsagRow(event) {
-        this.highlightedIsagId = String(event.detail.mmdisId)
+      async highlightIsagRow(id = this.$route.query.highlight) {
+        if (id == null || id === '') {
+          this.highlightedIsagId = null;
+          return;
+        }
 
-        document
-          .getElementById('isagDetailsTable')
-          ?.scrollIntoView({
+        const targetId = String(id).trim();
+
+        const record = this.isag.find(
+          item => String(item.id) === targetId
+        );
+
+        if (!record) {
+          this.highlightedIsagId = null;
+          console.warn(`ISAG record not found for Application ID: ${targetId}`);
+          return;
+        }
+
+        // Reset filters so the selected record is visible
+        this.searchQuery = '';
+        this.selectedReleasedYear = '';
+
+        // Highlight selected record
+        this.highlightedIsagId = targetId;
+
+        // Wait until Vue finishes rendering the table
+        await this.$nextTick();
+
+        const tableRow = document.getElementById(
+          `isag-row-${targetId}`
+        );
+
+        if (tableRow) {
+          tableRow.scrollIntoView({
             behavior: 'smooth',
-            block: 'start',
-          })
-
-        setTimeout(() => {
-          this.highlightedIsagId = null
-        }, 3000)
+            block: 'center',
+          });
+        } else {
+          console.warn(
+            `ISAG table row not rendered for Application ID: ${targetId}`
+          );
+        }
       },
       async importExcel(event) {
       const file = event.target.files[0]
@@ -632,8 +657,9 @@ export default {
     },
 
     formatDate(dateString) {
-    const date = new Date(dateString);
-    return date.toISOString().split('T')[0];
+      if (!dateString) return '';
+      const date = new Date(dateString);
+      return isNaN(date.getTime()) ? '' : date.toISOString().split('T')[0];
     },
 
     downloadSummary() {
@@ -703,7 +729,7 @@ export default {
       const approvedName = (localStorage.getItem('approved_applicant_name') || '').trim()
 
       if (userRole === 'asviewer' && approvedType === 'isag' && approvedName) {
-        axios.get(`${API_BASE_URL}/api/isag`, {
+        return axios.get(`${API_BASE_URL}/api/isag`, {
           params: {
             viewer: 1,
             name: approvedName
@@ -716,7 +742,7 @@ export default {
             console.error('Error fetching viewer ISAG:', error)
           })
       } else {
-        axios.get(`${API_BASE_URL}/api/isag`)
+        return axios.get(`${API_BASE_URL}/api/isag`)
           .then(response => {
             this.isag = response.data
           })
@@ -991,27 +1017,27 @@ export default {
         });
     },
   },
-  mounted() {
-    this.fetchISAG();
-    console.log('userRole:', this.userRole);
-    console.log('isMMD:', this.isMMD);
-      window.addEventListener(
-    'isag-more-info',
-    this.highlightIsagRow
-  );
+  watch: {
+    '$route.query.highlight'(id) {
+      this.highlightIsagRow(id);
+    },
   },
-  beforeUnmount() {
-  window.removeEventListener(
-    'isag-more-info',
-    this.highlightIsagRow
-  )
-},
+
+  async mounted() {
+    await this.fetchISAG();
+    await this.highlightIsagRow(this.$route.query.highlight);
+  },
 };
 </script>
 <style scoped>
-.highlighted-row {
+.highlighted-row,
+.highlighted-row > td {
   background-color: #fef08a !important;
+}
+
+.highlighted-row {
   outline: 3px solid #f59e0b;
   outline-offset: -3px;
 }
+
 </style>
