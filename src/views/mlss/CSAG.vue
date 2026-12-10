@@ -1,4 +1,4 @@
-<!-- MQUARRY.vue -->
+<!-- CSAG.vue -->
 
 <template>
   <div>
@@ -15,33 +15,36 @@
     </div>
 
     <!-- Chart Section -->
-    <div class="flex w-full shadow-xl">
+    <div v-if="!isViewer" class="flex w-full shadow-xl">
       <div class="flex-1 bg-white text-gray-700 p-4">
         <MonthBarChart :monthlyTotals="monthlyTotals" />
       </div>
 
-      <div class="flex-1 bg-white text-gray-700 p-4">
+      <div v-if="!isViewer" class="flex-1 bg-white text-gray-700 p-4">
         <div class="py-6 grid place-items-center">
-          <PieChart :provinceData="provinceData" />
+          <PieChart
+            :key="pieChartKey"
+            :provinceData="provinceData"
+          />
         </div>
       </div>
     </div>
     <!-- get the total sum of released from the latest year -->
-    <div class="flex bg-white justify-between pl-4">
+    <div v-if="!isViewer" class="flex bg-white justify-between pl-4">
       <h2 class="flex text-xl font-semibold">
         <template v-if="selectedReleasedYear">
-          There are {{ totalSum }} total released Industrial Sand and Gravel for {{ selectedReleasedYear }}.
+          There are {{ totalSum }} total released Commercial Sand and Gravel (CSAG) for {{ selectedReleasedYear }}.
         </template>
 
         <template v-else>
-          There are {{ totalSum }} total released Industrial Sand and Gravel (All Years).
+          There are {{ totalSum }} total released Commercial Sand and Gravel (CSAG) (All Years).
         </template>
       </h2>
     </div>
 
     <!-- Search and Add New Data Section -->
 
-    <div class="flex mt-8 justify-between">
+    <div v-if="!isViewer" class="flex mt-8 justify-between">
       <div class="flex w-2/5">
         <div class="rounded-l-lg content-center bg-blue-100 items-center pe-3 ml-5 ps-3 pointer-events-none">
             <svg class="w-8 h-8 text-gray-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20">
@@ -80,16 +83,20 @@
       </div>
       </div>
       <div class="flex content-center">
-        <button @click="downloadSummary" class="mr-4 bg-blue-400 hover:bg-blue-100 p-2 text-white rounded-lg">Download Summary</button>
-        <button v-if="!isMMD" @click="showModal = true" class="mr-4 bg-amber-400 hover:bg-amber-100 p-2 text-black rounded-lg">Add New Data</button>
+        <button v-if="!isReadOnly" @click="downloadSummary" class="mr-4 bg-blue-400 hover:bg-blue-100 p-2 text-white rounded-lg">Download Summary</button>
+        <button v-if="!isMMD && !isReadOnly" @click="showModal = true" class="mr-4 bg-amber-400 hover:bg-amber-100 p-2 text-black rounded-lg">Add New Data</button>
+          <input v-if="!isMMD && !isReadOnly"ref="excelFile" type="file" accept=".xlsx,.xls,.csv" class="hidden" @change="importExcel"/>
+          <button v-if="!isMMD && !isReadOnly" @click="$refs.excelFile.click()" class="mr-4 bg-green-600 hover:bg-green-500 p-2 text-white rounded-lg">
+            Import Excel
+          </button>
       </div>
     </div>
 
     
 
     <!-- Table Section -->
-    <div class="mt-8 w-full px-5 overflow-x-auto">
-      <table class="w-full min-w-[1200px] text-sm text-left text-gray-500">
+    <div class="mt-8 px-5 overflow-x-auto">
+      <table class="w-full text-sm text-left text-gray-500">
         <thead class="text-xs text-gray-700 uppercase bg-gray-50">
           <tr>
             <th scope="col" class="px-2 py-2 w-8">No.</th>
@@ -100,6 +107,7 @@
             <th scope="col" class="px-2 py-2 w-32 truncate">Barangay</th>
             <th scope="col" class="px-2 py-2 w-32 truncate">Sitio</th>
             <th scope="col" class="px-2 py-2 w-32 truncate">River</th>
+            <th scope="col" class="px-2 py-2 w-32">Status</th>
             <th scope="col" class="px-2 py-2 w-32 cursor-pointer" @click="sortByDate('received')">
               Date Received
               <span v-if="sortBy === 'received'" aria-label="Sorted ascending">
@@ -114,10 +122,9 @@
                 <template v-else>▼</template>
               </span>
             </th>
-            <th scope="col" class="px-2 py-2 w-32">Status</th>
             <th scope="col" class="px-2 py-2 w-32">Remarks</th>
             <th scope="col" class="px-6 py-3 w-32 truncate">Supported Documents</th>
-            <th v-if="!isMMD" scope="col" class="px-6 py-3">Action</th>
+            <th v-if="!isMMD && !isReadOnly" scope="col" class="px-6 py-3">Action</th>
           </tr>
         </thead>
 
@@ -131,18 +138,22 @@
             <td class="px-2 py-2 w-32 truncate">{{ csag.barangay }}</td>
             <td class="px-2 py-2 w-32 truncate">{{ csag.sitio }}</td>
             <td class="px-2 py-2 w-32 truncate">{{ csag.river }}</td>
+            <td class="px-2 py-2 w-32">{{ csag.status }}</td>
             <td class="px-2 py-2 w-32 truncate">{{ formatDate(csag.received) }}</td>
             <td class="px-2 py-2 w-32 truncate">{{ formatDate(csag.released) }}</td>
-            <td class="px-2 py-2 w-32">{{ csag.status }}</td>
             <td class="px-2 py-2 w-32">{{ csag.remarks }}</td>
             <td class="px-2 py-2 w-32 text-center">
               <button @click="openPDF(csag.attachment)" class="bg-green-500 text-black px-2 py-1 rounded">ASC</button>
               <button @click="openPDF(csag.documents)" class="bg-white-500 text-white px-2 py-1 rounded">📄</button>
               <button @click="openPDF(csag.vsheet)" class="bg-yellow-500 text-black px-2 py-1 rounded">VSHEET</button>
             </td>
-            <td class="px-6 py-4 flex">
-              <button v-if="!isMMD" @click="openUpdateModal(csag.id)" class="w-4 sm:w-5 md:w-6"><img src="../../assets/icons/edit.png" style="width: 25px;"></button>
-              <button v-if="!isMMD" @click="deleteEntry(csag.id)" class="w-4 sm:w-5 md:w-6"><img src="../../assets/icons/remove.png" style="width: 20px;"></button>
+            <td v-if="!isMMD && !isReadOnly" class="px-6 py-4 flex">
+              <button @click="openUpdateModal(csag.id)" class="w-4 sm:w-5 md:w-6">
+                <img src="../../assets/icons/edit.png" style="width: 25px;">
+              </button>
+              <button @click="deleteEntry(csag.id)" class="w-4 sm:w-5 md:w-6">
+                <img src="../../assets/icons/remove.png" style="width: 20px;">
+              </button>
             </td>
           </tr>
         </tbody>
@@ -212,6 +223,10 @@
                   <input v-model="newEntry.river" type="text" class="w-72 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                 </div>
                 <div class="mt-2 flex justify-between">
+                  <p class="mr-5">Status</p>
+                  <input v-model="newEntry.status" type="text" class="pl-1 pr-1 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                </div>
+                <div class="mt-2 flex justify-between">
                   <p class="mr-5">Date Received<span class="text-red-500">*</span></p>
                   <input v-model="newEntry.received" type="date" class="pl-1 pr-1 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                 </div>
@@ -219,10 +234,7 @@
                   <p class="mr-5">Released Date:<span class="text-red-500">*</span></p>
                   <input v-model="newEntry.released" type="date" class="pl-1 pr-1 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                 </div>
-                <div class="mt-2 flex justify-between">
-                  <p class="mr-5">Status</p>
-                  <input v-model="newEntry.status" type="text" class="pl-1 pr-1 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
-                </div>
+
                 <div class="mt-2 flex justify-between">
                   <p class="mr-5">Remarks</p>
                   <input v-model="newEntry.remarks" type="text" class="pl-1 pr-1 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
@@ -310,6 +322,10 @@
                       <input v-model="updateEntry.river" type="text" class="w-72 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                   </div>
                 <div class="mt-2 flex justify-between">
+                  <p class="mr-5">Status</p>
+                  <input v-model="updateEntry.status" type="text" class="w-72 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                </div>
+                <div class="mt-2 flex justify-between">
                   <p class="mr-5">Date Received</p>
                   <input v-model="updateEntry.received" type="date" class="pl-1 pr-1 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                 </div>
@@ -317,10 +333,7 @@
                   <p class="mr-5">Date Released</p>
                   <input v-model="updateEntry.released" type="date" class="pl-1 pr-1 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                 </div>
-                <div class="mt-2 flex justify-between">
-                  <p class="mr-5">Status</p>
-                  <input v-model="updateEntry.status" type="text" class="w-72 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
-                </div>
+
                 <div class="mt-2 flex justify-between">
                   <p class="mr-5">Remarks</p>
                   <input v-model="updateEntry.remarks" type="text" class="w-72 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
@@ -416,6 +429,20 @@ export default {
   },
 
   computed: {
+    isViewer() {
+      return (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+        .trim()
+        .toLowerCase() === 'asviewer'
+    },
+    isCrossViewer() {
+      const own = (localStorage.getItem('section') || '').toLowerCase()
+      const allowed = JSON.parse(localStorage.getItem('allowed_sections') || '[]')
+      return allowed.includes('mlss') && own !== 'mlss'
+    },
+
+    isReadOnly() {
+      return this.isViewer || this.isCrossViewer
+    },
     filteredCSAG() {
       return this.getFilteredAndSortedData();
     },
@@ -471,34 +498,98 @@ export default {
 
         return monthlyData;
     },
-
-    provinceData() {
-        const provinceTotals = {};
-
-        if (!this.activeReleasedYear) return provinceTotals;
-
-        this.csag.forEach(item => {
-          if (!item.released) return;
-
-          const releaseDate = new Date(item.released);
-          if (releaseDate.getFullYear() === this.activeReleasedYear) {
-            if (!provinceTotals[item.province]) {
-              provinceTotals[item.province] = 0;
-            }
-            provinceTotals[item.province]++;
-          }
-        });
-
-        return provinceTotals;
+    
+    pieChartKey() {
+      return JSON.stringify(this.provinceData);
     },
 
-  year() {
+    provinceData() {
+      const provinceTotals = {};
+
+      this.csag.forEach(item => {
+        if (!item.released) return;
+
+        const releaseDate = new Date(item.released);
+
+        if (isNaN(releaseDate.getTime())) return;
+
+        // Filter by year only when the user selects a specific year.
+        if (
+          this.selectedReleasedYear &&
+          releaseDate.getFullYear() !== Number(this.selectedReleasedYear)
+        ) {
+          return;
+        }
+
+        const cityMunicipality = String(item.city_municipality || '')
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '');
+
+        const province = String(item.province || 'UNKNOWN')
+          .trim()
+          .toUpperCase();
+
+        const isCagayanDeOro =
+          cityMunicipality.includes('cagayandeoro') ||
+          cityMunicipality === 'cdo';
+
+        const chartLabel = isCagayanDeOro
+          ? 'CAGAYAN DE ORO CITY'
+          : province;
+
+        provinceTotals[chartLabel] =
+          (provinceTotals[chartLabel] || 0) + 1;
+      });
+
+      return provinceTotals;
+    },
+
+    year() {
     return new Date().getFullYear();
   }
   
   },
 
   methods: {
+      async importExcel(event) {
+      const file = event.target.files[0]
+
+      if (!file) return
+
+      const allowedTypes = [
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.ms-excel',
+        'text/csv'
+      ]
+
+      const validExtension = /\.(xlsx|xls|csv)$/i.test(file.name)
+
+      if (!allowedTypes.includes(file.type) && !validExtension) {
+        alert('Please upload a valid Excel or CSV file.')
+        event.target.value = ''
+        return
+      }
+
+      const formData = new FormData()
+      formData.append('file', file)
+
+      try {
+        const response = await axios.post(`${API_BASE_URL}/api/csag/import`, formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data'
+          }
+        })
+
+        alert(response.data.message || 'Excel imported successfully.')
+        this.fetchCSAG()
+      } catch (error) {
+        console.error('Error importing Excel:', error.response?.data || error)
+        alert(error.response?.data?.message || 'Failed to import Excel file.')
+      } finally {
+        event.target.value = ''
+      }
+    },
 
     formatDate(dateString) {
     const date = new Date(dateString);
@@ -506,37 +597,97 @@ export default {
     },
 
     downloadSummary() {
-      // Convert filteredCSAG data to CSV and trigger download
+
+      // Get only filtered data based on selected year
       const rows = this.filteredCSAG;
+
       if (!rows.length) {
         alert('No data available to download.');
         return;
       }
-      // Extract CSV headers from keys of first object
-      const headers = Object.keys(rows[0]);
-      // Helper function to escape CSV special characters
+
+      // Columns to export only up to Remarks
+      const headers = [
+        'No.',
+        'Names',
+        'Area',
+        'Province',
+        'City/Municipality',
+        'Barangay',
+        'Sitio',
+        'River',
+        'Status',
+        'Date Received',
+        'Date Released',
+        'Remarks'
+      ];
+
+
       const escapeCSV = (value) => {
         if (value == null) return '';
+
         const stringValue = String(value);
-        if (stringValue.search(/("|,|\\n)/g) >= 0) {
+
+        if (/[",\n]/.test(stringValue)) {
           return `"${stringValue.replace(/"/g, '""')}"`;
         }
+
         return stringValue;
       };
-      // Create CSV content as string
-      const csvContent = [
-        headers.join(','), // header row
-        ...rows.map(row => headers.map(fieldName => escapeCSV(row[fieldName])).join(','))
-      ].join('\n');
-      // Create blob and trigger download
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+
+
+      const csvRows = [
+        headers.join(','),
+
+        ...rows.map((row, index) => [
+          index + 1,
+          row.name,
+          row.area,
+          row.province,
+          row.city_municipality,
+          row.barangay,
+          row.sitio,
+          row.river,
+          row.status,
+          this.formatDate(row.received),
+          this.formatDate(row.released),
+          row.remarks
+
+        ].map(escapeCSV).join(','))
+      ];
+
+
+      const csvContent = csvRows.join('\n');
+
+
+      const blob = new Blob(
+        [csvContent],
+        { type: 'text/csv;charset=utf-8;' }
+      );
+
+
       const downloadLink = document.createElement('a');
+
       const url = URL.createObjectURL(blob);
+
       downloadLink.href = url;
-      downloadLink.setAttribute('download', `csag_summary_${new Date().toISOString().slice(0,10)}.csv`);
+
+
+      const yearName = this.selectedReleasedYear
+        ? this.selectedReleasedYear
+        : 'All_Years';
+
+
+      downloadLink.download =
+        `CSAG_Summary_${yearName}.csv`;
+
+
       document.body.appendChild(downloadLink);
+
       downloadLink.click();
+
       document.body.removeChild(downloadLink);
+
       URL.revokeObjectURL(url);
     },
 
@@ -550,9 +701,9 @@ export default {
         barangay: '',
         sitio: '',
         river: '',
+        status: '',
         received: '',
         released: '',
-        status: '',
         remarks: '',
         attachment: '',
         documents: '',
@@ -561,13 +712,38 @@ export default {
     },
 
     fetchCSAG() {
-      axios.get(`${API_BASE_URL}/api/csag`)
-        .then(response => {
-          this.csag = response.data;
+      const userRole = (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+        .trim()
+        .toLowerCase()
+
+      const approvedType = (localStorage.getItem('approved_application_type') || '')
+        .trim()
+        .toLowerCase()
+
+      const approvedName = (localStorage.getItem('approved_applicant_name') || '').trim()
+
+      if (userRole === 'asviewer' && approvedType === 'csag' && approvedName) {
+        axios.get(`${API_BASE_URL}/api/csag`, {
+          params: {
+            viewer: 1,
+            name: approvedName
+          }
         })
-        .catch(error => {
-          console.error('Error fetching CSAG:', error);
-        });
+          .then(response => {
+            this.csag = response.data
+          })
+          .catch(error => {
+            console.error('Error fetching viewer CSAG:', error)
+          })
+      } else {
+        axios.get(`${API_BASE_URL}/api/csag`)
+          .then(response => {
+            this.csag = response.data
+          })
+          .catch(error => {
+            console.error('Error fetching CSAG:', error)
+          })
+      }
     },
     
     openPDF(pdfPath) {
@@ -605,16 +781,18 @@ export default {
       }
 
       const formData = new FormData();
+      
       formData.append('name', this.newEntry.name);
+      formData.append('user_id', localStorage.getItem('userId'));
       formData.append('area', this.newEntry.area);
       formData.append('province', this.newEntry.province);
       formData.append('city_municipality', this.newEntry.city_municipality);
       formData.append('barangay', this.newEntry.barangay);
       formData.append('sitio', this.newEntry.sitio);
       formData.append('river', this.newEntry.river);
+      formData.append('status', this.newEntry.status);
       formData.append('received', this.newEntry.received);
       formData.append('released', this.newEntry.released);
-      formData.append('status', this.newEntry.status);
       formData.append('remarks', this.newEntry.remarks);
 
       if (fileInput) {
@@ -790,15 +968,16 @@ export default {
       // Prepare form data for the update
       const formData = new FormData();
       formData.append('name', this.updateEntry.name);
+      formData.append('user_id', localStorage.getItem('userId'));
       formData.append('area', this.updateEntry.area);
       formData.append('province', this.updateEntry.province);
       formData.append('city_municipality', this.updateEntry.city_municipality);
       formData.append('barangay', this.updateEntry.barangay);
       formData.append('sitio', this.updateEntry.sitio);
       formData.append('river', this.updateEntry.river);
+      formData.append('status', this.updateEntry.status);
       formData.append('received', this.updateEntry.received);
       formData.append('released', this.updateEntry.released);
-      formData.append('status', this.updateEntry.status);
       formData.append('remarks', this.updateEntry.remarks);
 
       if (fileInput) {

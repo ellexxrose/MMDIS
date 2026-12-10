@@ -3,342 +3,1033 @@
     <div class="bartable">
       <div class="box">
         <h1>Bukidnon</h1>
-        <Bar id="my-chart-id" :options="chartOptions" :data="chartData1" v-if="chartDataReady" />
+
+        <Bar
+          v-if="chartDataReady"
+          id="bukidnon-chart"
+          :options="chartOptions"
+          :data="chartData1"
+        />
       </div>
 
       <div class="box">
         <h1>Misamis Oriental</h1>
-        <Bar id="my-chart-id" :options="chartOptions" :data="chartData2" v-if="chartDataReady" />
+
+        <Bar
+          v-if="chartDataReady"
+          id="misamis-oriental-chart"
+          :options="chartOptions"
+          :data="chartData2"
+        />
       </div>
 
       <div class="box">
         <h1>Misamis Occidental</h1>
-        <Bar id="my-chart-id" :options="chartOptions" :data="chartData3" v-if="chartDataReady" />
-      </div>
 
+        <Bar
+          v-if="chartDataReady"
+          id="misamis-occidental-chart"
+          :options="chartOptions"
+          :data="chartData3"
+        />
+      </div>
 
       <div class="box">
         <h1>Lanao del Norte</h1>
-        <Bar id="my-chart-id" :options="chartOptions" :data="chartData4" v-if="chartDataReady" />
+
+        <Bar
+          v-if="chartDataReady"
+          id="lanao-del-norte-chart"
+          :options="chartOptions"
+          :data="chartData4"
+        />
       </div>
     </div>
+
     <div class="bartable1">
       <div class="box">
         <h1>Camiguin</h1>
-        <Bar id="my-chart-id" :options="chartOptions" :data="chartData5" v-if="chartDataReady" />
+
+        <Bar
+          v-if="chartDataReady"
+          id="camiguin-chart"
+          :options="chartOptions"
+          :data="chartData5"
+        />
       </div>
 
       <div class="box">
         <h1>Cagayan de Oro City</h1>
-        <Bar id="my-chart-id" :options="chartOptions" :data="chartData6" v-if="chartDataReady" />
-      </div>
 
+        <Bar
+          v-if="chartDataReady"
+          id="cagayan-de-oro-chart"
+          :options="chartOptions"
+          :data="chartData6"
+        />
+      </div>
 
       <div class="box">
         <h1>Iligan City</h1>
-        <Bar id="my-chart-id" :options="chartOptions" :data="chartData7" v-if="chartDataReady" />
+
+        <Bar
+          v-if="chartDataReady"
+          id="iligan-chart"
+          :options="chartOptions"
+          :data="chartData7"
+        />
       </div>
     </div>
   </div>
 </template>
 
 <script>
-import { Bar } from 'vue-chartjs'
-import { Chart as ChartJS, Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale } from 'chart.js'
-import axios from 'axios';
-import { API_BASE_URL } from '../../../config'
+import { Bar } from "vue-chartjs";
 
-ChartJS.register(Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale)
+import {
+  Chart as ChartJS,
+  Title,
+  Tooltip,
+  Legend,
+  BarElement,
+  CategoryScale,
+  LinearScale
+} from "chart.js";
+
+import axios from "axios";
+import { API_BASE_URL } from "../../../config";
+
+ChartJS.register(
+  Title,
+  Tooltip,
+  Legend,
+  BarElement,
+  CategoryScale,
+  LinearScale
+);
+
+/*
+|--------------------------------------------------------------------------
+| Location helpers
+|--------------------------------------------------------------------------
+*/
+
+function normalizePlace(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s*\([^)]*\)/g, " ")
+    .replace(/^city of\s+/, "")
+    .replace(/\s+city$/, "")
+    .replace(/[.'’]/g, "")
+    .replace(/[-–—]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function createCounter(names) {
+  return Object.fromEntries(
+    names.map(name => [
+      normalizePlace(name),
+      0
+    ])
+  );
+}
+
+function incrementCounter(counter, place) {
+  if (place in counter) {
+    counter[place]++;
+  }
+}
+
+function getCounterTotal(counter) {
+  return Object.values(counter).reduce(
+    (total, count) => total + count,
+    0
+  );
+}
 
 export default {
-  name: 'bar',
-  components: { Bar },
+  name: "DistrictBarChart",
+
+  components: {
+    Bar
+  },
+
   props: {
-    application: String,
+    application: {
+      type: String,
+      default: ""
+    },
+
     mode: {
       type: String,
-      default: 'new' // safety default
+      default: "new"
     }
   },
+
   data() {
     return {
+      /*
+       * Bukidnon: four districts
+       */
       chartData1: {
-        labels: ['District 1', 'District 2', 'District 3', 'District 4'],
+        labels: [
+          "District 1",
+          "District 2",
+          "District 3",
+          "District 4"
+        ],
+
         datasets: [
           {
-            label: 'Districts',
-            backgroundColor: ['#9FE2BF', '#32CD32', '#008000', '#355E3B'],
+            label: "Districts",
+            backgroundColor: [
+              "#9FE2BF",
+              "#32CD32",
+              "#008000",
+              "#355E3B"
+            ],
             data: [0, 0, 0, 0]
-          },
+          }
         ]
       },
+
+      /*
+       * Misamis Oriental: two districts
+       */
       chartData2: {
-        labels: ['District 1', 'District 2'],
+        labels: [
+          "District 1",
+          "District 2"
+        ],
+
         datasets: [
           {
-            label: 'Districts',
-            backgroundColor: ['#9FE2BF', '#008000'],
+            label: "Districts",
+            backgroundColor: [
+              "#9FE2BF",
+              "#008000"
+            ],
             data: [0, 0]
-          },
+          }
         ]
       },
+
+      /*
+       * Misamis Occidental: two districts
+       */
       chartData3: {
-        labels: ['District 1'],
+        labels: [
+          "District 1",
+          "District 2"
+        ],
+
         datasets: [
           {
-            label: 'Districts',
-            backgroundColor: ['#008000'],
-            data: [0]
-          },
+            label: "Districts",
+            backgroundColor: [
+              "#9FE2BF",
+              "#008000"
+            ],
+            data: [0, 0]
+          }
         ]
       },
+
+      /*
+       * Lanao del Norte: two districts
+       */
       chartData4: {
-        labels: ['District 1'],
+        labels: [
+          "District 1",
+          "District 2"
+        ],
+
         datasets: [
           {
-            label: 'Districts',
-            backgroundColor: ['#9FE2BF'],
-            data: [0]
-          },
+            label: "Districts",
+            backgroundColor: [
+              "#9FE2BF",
+              "#008000"
+            ],
+            data: [0, 0]
+          }
         ]
       },
+
+      /*
+       * Camiguin: one district
+       */
       chartData5: {
-        labels: ['District 1'],
+        labels: [
+          "District 1"
+        ],
+
         datasets: [
           {
-            label: 'Districts',
-            backgroundColor: ['#008000'],
+            label: "Districts",
+            backgroundColor: [
+              "#008000"
+            ],
             data: [0]
-          },
+          }
         ]
       },
+
+      /*
+       * Cagayan de Oro: two districts
+       */
       chartData6: {
-        labels: ['District 1'],
+        labels: [
+          "District 1",
+          "District 2"
+        ],
+
         datasets: [
           {
-            label: 'Districts',
-            backgroundColor: ['#9FE2BF'],
-            data: [0]
-          },
+            label: "Districts",
+            backgroundColor: [
+              "#9FE2BF",
+              "#008000"
+            ],
+            data: [0, 0]
+          }
         ]
       },
+
+      /*
+       * Iligan: one district
+       */
       chartData7: {
-        labels: ['District 1'],
+        labels: [
+          "District 1"
+        ],
+
         datasets: [
           {
-            label: 'Districts',
-            backgroundColor: ['#008000'],
+            label: "Districts",
+            backgroundColor: [
+              "#008000"
+            ],
             data: [0]
-          },
+          }
         ]
       },
+
       chartOptions: {
         responsive: true,
+        maintainAspectRatio: true,
+
         scales: {
           y: {
-            min: 0,
-            max: 1,
+            beginAtZero: true,
+
             ticks: {
-              stepSize: 1 // Adjust this step size to control the interval between ticks
+              stepSize: 1,
+              precision: 0
             }
           }
         }
       },
-      chartDataReady: false,
-    }
+
+      chartDataReady: false
+    };
   },
+
   created() {
     this.fetchProvinceData();
   },
+
   watch: {
-    application: function() {
+    application() {
       this.fetchProvinceData();
     },
-    mode: function() {
+
+    mode() {
       this.fetchProvinceData();
     }
   },
+
   methods: {
-    fetchProvinceData() {
-  axios.get(`${API_BASE_URL}/get_details/`)
-    .then(response => {
-      const District1 = { 'baungon': 0, 'libona': 0, 'malitbog': 0, 'manolo fortich': 0, 'sumilao': 0, 'talakag': 0 };
-      const District2 = { 'cabanglasan': 0, 'impasugong': 0, 'lantapan': 0, 'city of malaybalay (capital)': 0, 'san fernando': 0 };
-      const District3 = { 'damulog': 0, 'dangcagan': 0, 'don carlos': 0, 'kadingilan': 0, 'kibawe': 0, 'kitaotao': 0, 'maramag': 0, 'quezon': 0 };
-      const District4 = { 'kalilangan': 0, 'pangantucan': 0, 'city of valencia': 0 };
-      const misorDistrict1 = { 'gingoog': 0, 'balingasag': 0, 'balingoan': 0, 'binuangan': 0, 'kinoguitan': 0, 'lagonglong': 0, 'magsaysay (linugos)': 0, 'medina': 0, 'salay': 0, 'sugbongcogon': 0, 'talisayan': 0 };
-      const misorDistrict2 = { 'el salvador': 0, 'alubijid': 0, 'claveria': 0, 'gitagum': 0, 'initao': 0, 'jasaan': 0, 'laguindingan': 0, 'libertad': 0, 'lugait': 0, 'manticao': 0, 'naawan': 0, 'opol': 0, 'tagoloan': 0, 'billanueva': 0 };
-      const misoccDistrict1 = { 'misamis occidental': 0 };
-      const lanaoDistrict1 = { 'lanao del norte': 0 };
-      const camsDistrict1 = { 'camiguin': 0 };
-      const cgyDistrict1 = { 'cagayan de oro city (capital)': 0 };
-      const iligDistrict1 = { 'iligan city': 0 };
+    async fetchProvinceData() {
+      this.chartDataReady = false;
+      this.resetChartData();
 
-      let filteredData = response.data;
+      /*
+      |--------------------------------------------------------------------------
+      | Bukidnon
+      |--------------------------------------------------------------------------
+      */
 
-            if (this.mode === 'new') {
-        // NEW APPLICATION VIEW
-        filteredData = filteredData.filter(bar =>
-          bar.application?.toLowerCase() === this.application?.toLowerCase() &&
-          bar.status !== 'Issued'
+      const bukidnonDistrict1 = createCounter([
+        "Baungon",
+        "Libona",
+        "Malitbog",
+        "Manolo Fortich",
+        "Sumilao",
+        "Talakag"
+      ]);
+
+      const bukidnonDistrict2 = createCounter([
+        "Cabanglasan",
+        "Impasugong",
+        "Impasug-ong",
+        "Lantapan",
+        "Malaybalay",
+        "San Fernando"
+      ]);
+
+      const bukidnonDistrict3 = createCounter([
+        "Damulog",
+        "Dangcagan",
+        "Don Carlos",
+        "Kadingilan",
+        "Kibawe",
+        "Kitaotao",
+        "Maramag",
+        "Quezon"
+      ]);
+
+      const bukidnonDistrict4 = createCounter([
+        "Kalilangan",
+        "Pangantucan",
+        "Valencia"
+      ]);
+
+      /*
+      |--------------------------------------------------------------------------
+      | Misamis Oriental
+      |--------------------------------------------------------------------------
+      */
+
+      const misorDistrict1 = createCounter([
+        "Gingoog",
+        "Balingasag",
+        "Balingoan",
+        "Binuangan",
+        "Kinoguitan",
+        "Lagonglong",
+        "Magsaysay",
+        "Magsaysay (Linugos)",
+        "Medina",
+        "Salay",
+        "Sugbongcogon",
+        "Talisayan"
+      ]);
+
+      const misorDistrict2 = createCounter([
+        "El Salvador",
+        "Alubijid",
+        "Claveria",
+        "Gitagum",
+        "Initao",
+        "Jasaan",
+        "Laguindingan",
+        "Libertad",
+        "Lugait",
+        "Manticao",
+        "Naawan",
+        "Opol",
+        "Tagoloan",
+        "Villanueva",
+        "Billanueva"
+      ]);
+
+      /*
+      |--------------------------------------------------------------------------
+      | Misamis Occidental
+      |--------------------------------------------------------------------------
+      */
+
+      const misoccDistrict1 = createCounter([
+        "Aloran",
+        "Baliangao",
+        "Calamba",
+        "Concepcion",
+        "Jimenez",
+        "Lopez Jaena",
+        "Oroquieta",
+        "Panaon",
+        "Plaridel",
+        "Sapang Dalaga"
+      ]);
+
+      const misoccDistrict2 = createCounter([
+        "Bonifacio",
+        "Clarin",
+        "Don Victoriano Chiongbian",
+        "Don Mariano Marcos",
+        "Ozamiz",
+        "Sinacaban",
+        "Tangub",
+        "Tudela"
+      ]);
+
+      /*
+      |--------------------------------------------------------------------------
+      | Lanao del Norte
+      |--------------------------------------------------------------------------
+      */
+
+      const lanaoDistrict1 = createCounter([
+        "Baroy",
+        "Tubod",
+        "Kolambugan",
+        "Maigo",
+        "Bacolod",
+        "Kauswagan",
+        "Linamon",
+        "Tagoloan",
+        "Baloi",
+        "Balo-i",
+        "Matungao",
+        "Pantar"
+      ]);
+
+      const lanaoDistrict2 = createCounter([
+        "Pantao Ragat",
+        "Poona Piagapo",
+        "Munai",
+        "Tangcal",
+        "Tangkal",
+        "Magsaysay",
+        "Salvador",
+        "Lala",
+        "Sultan Naga Dimaporo",
+        "SND",
+        "Kapatagan",
+        "Sapad",
+        "Nunungan"
+      ]);
+
+      /*
+      |--------------------------------------------------------------------------
+      | Cagayan de Oro
+      |--------------------------------------------------------------------------
+      */
+
+      const cdoDistrict1 = createCounter([
+        "Bonbon",
+        "Bayabas",
+        "Bayabay",
+        "Kauswagan",
+        "Carmen",
+        "Patag",
+        "Bulua",
+        "Iponan",
+        "Baikingon",
+        "San Simon",
+        "Pagatpat",
+        "Canitoan",
+        "Balulang",
+        "Lumbia",
+        "Pagalungan",
+        "Tagpangi",
+        "Taglimao",
+        "Tuburan",
+        "Pigsag-an",
+        "Tumpagon",
+        "Bayanga",
+        "Mambuaya",
+        "Dansolihon",
+        "Dansulihon",
+        "Tignapoloan",
+        "Besigan",
+        "Bisigan"
+      ]);
+
+      const cdoDistrict2 = createCounter([
+        "Macabalan",
+        "Puntod",
+        "Consolacion",
+        "Camaman-an",
+        "Nazareth",
+        "Macasandig",
+        "Indahag",
+        "Lapasan",
+        "Gusa",
+        "Cugman",
+        "FS Catanico",
+        "F.S. Catanico",
+        "Tablon",
+        "Agusan",
+        "Puerto",
+        "Bugo",
+        "Balubal"
+      ]);
+
+      /*
+      |--------------------------------------------------------------------------
+      | Iligan
+      |--------------------------------------------------------------------------
+      */
+
+      const iliganDistrict1 = createCounter([
+        "Iligan"
+      ]);
+
+      let response;
+
+      try {
+        response = await axios.get(
+          `${API_BASE_URL}/get_details/`
+        );
+      } catch (error) {
+        console.error(
+          "Error fetching province data:",
+          error
         );
 
-      } else if (this.mode === 'permit') {
-        // PERMIT VIEW
-        filteredData = filteredData.filter(bar =>
-          bar.application?.toLowerCase() === this.application?.toLowerCase() &&
-          bar.status === 'Issued'
-        );
+        this.chartDataReady = true;
+        return;
       }
-      
+
+      let filteredData = Array.isArray(response.data)
+        ? response.data
+        : [];
+
+      const selectedApplication = String(
+        this.application || ""
+      )
+        .trim()
+        .toLowerCase();
+
+      filteredData = filteredData.filter(item => {
+        const itemApplication = String(
+          item.application || ""
+        )
+          .trim()
+          .toLowerCase();
+
+        const itemStatus = String(
+          item.status || ""
+        )
+          .trim()
+          .toLowerCase();
+
+        if (itemApplication !== selectedApplication) {
+          return false;
+        }
+
+        if (this.mode === "permit") {
+          return itemStatus === "issued";
+        }
+
+        return itemStatus !== "issued";
+      });
 
       filteredData.forEach(item => {
-        // Array of all city fields
-        const cities = [item.city, item.city1, item.city2, item.city3].map(c => c?.toLowerCase()).filter(Boolean);
-        // Array of all province fields
-        const provinces = [item.province, item.province1, item.province2, item.province3].map(p => p?.toLowerCase()).filter(Boolean);
+        const locationSuffixes = [
+          "",
+          "1",
+          "2",
+          "3"
+        ];
 
-        // Increment counts for each city
-        cities.forEach(city => {
-          if (city in District1) District1[city]++;
-          if (city in District2) District2[city]++;
-          if (city in District3) District3[city]++;
-          if (city in District4) District4[city]++;
-          if (city in misorDistrict1) misorDistrict1[city]++;
-          if (city in misorDistrict2) misorDistrict2[city]++;
-          if (city in cgyDistrict1) cgyDistrict1[city]++;
-          if (city in iligDistrict1) iligDistrict1[city]++;
-        });
+        locationSuffixes.forEach(suffix => {
+          const city = normalizePlace(
+            item[`city${suffix}`]
+          );
 
-        // Increment counts for each province
-        provinces.forEach(province => {
-          if (province in misoccDistrict1) misoccDistrict1[province]++;
-          if (province in lanaoDistrict1) lanaoDistrict1[province]++;
-          if (province in camsDistrict1) camsDistrict1[province]++;
+          const province = normalizePlace(
+            item[`province${suffix}`]
+          );
+
+          const barangay = normalizePlace(
+            item[`barangay${suffix}`]
+          );
+
+          /*
+           * Skip completely empty locations.
+           */
+          if (!city && !province && !barangay) {
+            return;
+          }
+
+          /*
+          |--------------------------------------------------------------------------
+          | Bukidnon
+          |--------------------------------------------------------------------------
+          */
+
+          if (province === "bukidnon") {
+            incrementCounter(
+              bukidnonDistrict1,
+              city
+            );
+
+            incrementCounter(
+              bukidnonDistrict2,
+              city
+            );
+
+            incrementCounter(
+              bukidnonDistrict3,
+              city
+            );
+
+            incrementCounter(
+              bukidnonDistrict4,
+              city
+            );
+          }
+
+          /*
+          |--------------------------------------------------------------------------
+          | Misamis Oriental
+          |--------------------------------------------------------------------------
+          */
+
+          if (province === "misamis oriental") {
+            incrementCounter(
+              misorDistrict1,
+              city
+            );
+
+            incrementCounter(
+              misorDistrict2,
+              city
+            );
+          }
+
+          /*
+          |--------------------------------------------------------------------------
+          | Misamis Occidental
+          |--------------------------------------------------------------------------
+          */
+
+          if (province === "misamis occidental") {
+            incrementCounter(
+              misoccDistrict1,
+              city
+            );
+
+            incrementCounter(
+              misoccDistrict2,
+              city
+            );
+          }
+
+          /*
+          |--------------------------------------------------------------------------
+          | Lanao del Norte
+          |--------------------------------------------------------------------------
+          */
+
+          if (province === "lanao del norte") {
+            incrementCounter(
+              lanaoDistrict1,
+              city
+            );
+
+            incrementCounter(
+              lanaoDistrict2,
+              city
+            );
+          }
+
+          /*
+          |--------------------------------------------------------------------------
+          | Camiguin
+          |--------------------------------------------------------------------------
+          */
+
+          if (province === "camiguin") {
+            /*
+             * Camiguin has only one district.
+             * Every valid location is counted here.
+             */
+            if (!("camiguin" in iliganDistrict1)) {
+              // No operation; keeps district logic separate.
+            }
+
+            this.incrementTemporaryCounter(
+              item,
+              suffix
+            );
+          }
+
+          /*
+          |--------------------------------------------------------------------------
+          | Cagayan de Oro
+          |--------------------------------------------------------------------------
+          */
+
+          if (city === "cagayan de oro" && barangay) {
+            incrementCounter(
+              cdoDistrict1,
+              barangay
+            );
+
+            const isNumberedBarangay =
+              /^(?:barangay\s*)?(?:[1-9]|[1-3][0-9]|40)\b/
+                .test(barangay);
+
+            if (
+              barangay in cdoDistrict2 ||
+              isNumberedBarangay
+            ) {
+              cdoDistrict2[barangay] =
+                (cdoDistrict2[barangay] || 0) + 1;
+            }
+          }
+
+          /*
+          |--------------------------------------------------------------------------
+          | Iligan City
+          |--------------------------------------------------------------------------
+          */
+
+          if (city === "iligan") {
+            incrementCounter(
+              iliganDistrict1,
+              city
+            );
+          }
         });
       });
 
-      // Update charts
-      this.updateChartData(District1, 0);
-      this.updateChartData(District2, 1);
-      this.updateChartData(District3, 2);
-      this.updateChartData(District4, 3);
-      this.updateChart2Data(misorDistrict1, 0);
-      this.updateChart2Data(misorDistrict2, 1);
-      this.updateChart3Data(misoccDistrict1, 0);
-      this.updateChart4Data(lanaoDistrict1, 0);
-      this.updateChart5Data(camsDistrict1, 0);
-      this.updateChart6Data(cgyDistrict1, 0);
-      this.updateChart7Data(iligDistrict1, 0);
-    })
-    .catch(error => {
-      console.error('Error fetching province data:', error);
-    });
-}
-,
-    updateChartData(District1, indd) {
-      const data = this.chartData1.datasets[0].data;
+      /*
+       * Camiguin is counted separately because every city or
+       * municipality in the province belongs to District 1.
+       */
+      const camiguinDistrict1 = {
+        camiguin: 0
+      };
 
-      const totalDistrict1Count = Object.values(District1).reduce((total, count) => total + count, 0);
+      filteredData.forEach(item => {
+        ["", "1", "2", "3"].forEach(suffix => {
+          const province = normalizePlace(
+            item[`province${suffix}`]
+          );
 
-      data[indd] = totalDistrict1Count;
+          if (province === "camiguin") {
+            camiguinDistrict1.camiguin++;
+          }
+        });
+      });
 
-      this.$forceUpdate(); // Force Vue to re-render the chart
+      /*
+      |--------------------------------------------------------------------------
+      | Update chart values
+      |--------------------------------------------------------------------------
+      */
+
+      this.setChartValue(
+        "chartData1",
+        0,
+        bukidnonDistrict1
+      );
+
+      this.setChartValue(
+        "chartData1",
+        1,
+        bukidnonDistrict2
+      );
+
+      this.setChartValue(
+        "chartData1",
+        2,
+        bukidnonDistrict3
+      );
+
+      this.setChartValue(
+        "chartData1",
+        3,
+        bukidnonDistrict4
+      );
+
+      this.setChartValue(
+        "chartData2",
+        0,
+        misorDistrict1
+      );
+
+      this.setChartValue(
+        "chartData2",
+        1,
+        misorDistrict2
+      );
+
+      this.setChartValue(
+        "chartData3",
+        0,
+        misoccDistrict1
+      );
+
+      this.setChartValue(
+        "chartData3",
+        1,
+        misoccDistrict2
+      );
+
+      this.setChartValue(
+        "chartData4",
+        0,
+        lanaoDistrict1
+      );
+
+      this.setChartValue(
+        "chartData4",
+        1,
+        lanaoDistrict2
+      );
+
+      this.setChartValue(
+        "chartData5",
+        0,
+        camiguinDistrict1
+      );
+
+      this.setChartValue(
+        "chartData6",
+        0,
+        cdoDistrict1
+      );
+
+      this.setChartValue(
+        "chartData6",
+        1,
+        cdoDistrict2
+      );
+
+      this.setChartValue(
+        "chartData7",
+        0,
+        iliganDistrict1
+      );
+
       this.chartDataReady = true;
     },
-    updateChart2Data(misorDistrict1, indd) {
-      const data2 = this.chartData2.datasets[0].data;
 
-      const totalDistrict1Count = Object.values(misorDistrict1).reduce((total, count) => total + count, 0);
+    setChartValue(chartName, index, counter) {
+      const chart = this[chartName];
 
-      data2[indd] = totalDistrict1Count;
+      const values = [
+        ...chart.datasets[0].data
+      ];
 
-      this.$forceUpdate(); // Force Vue to re-render the chart
-      this.chartDataReady = true;
+      values[index] = getCounterTotal(counter);
+
+      this[chartName] = {
+        ...chart,
+
+        datasets: [
+          {
+            ...chart.datasets[0],
+            data: values
+          }
+        ]
+      };
     },
-    updateChart3Data(misoccDistrict1, indd) {
-      const data2 = this.chartData3.datasets[0].data;
 
-      const totalDistrict1Count = Object.values(misoccDistrict1).reduce((total, count) => total + count, 0);
-
-      data2[indd] = totalDistrict1Count;
-
-      this.$forceUpdate(); // Force Vue to re-render the chart
-      this.chartDataReady = true;
+    /*
+     * Placeholder used during the location pass.
+     * Camiguin is counted separately afterward.
+     */
+    incrementTemporaryCounter() {
+      // Intentionally empty.
     },
-    updateChart4Data(lanaoDistrict1, indd) {
-      const data2 = this.chartData4.datasets[0].data;
 
-      const totalDistrict1Count = Object.values(lanaoDistrict1).reduce((total, count) => total + count, 0);
-
-      data2[indd] = totalDistrict1Count;
-
-      this.$forceUpdate(); // Force Vue to re-render the chart
-      this.chartDataReady = true;
-    },
-    updateChart5Data(camsDistrict1, indd) {
-      const data2 = this.chartData5.datasets[0].data;
-
-      const totalDistrict1Count = Object.values(camsDistrict1).reduce((total, count) => total + count, 0);
-
-      data2[indd] = totalDistrict1Count;
-
-
-      this.$forceUpdate(); // Force Vue to re-render the chart
-      this.chartDataReady = true;
-    },
-    updateChart6Data(cgyDistrict1, indd) {
-      const data2 = this.chartData6.datasets[0].data;
-
-      const totalDistrict1Count = Object.values(cgyDistrict1).reduce((total, count) => total + count, 0);
-
-      data2[indd] = totalDistrict1Count;
-
-      this.$forceUpdate(); // Force Vue to re-render the chart
-      this.chartDataReady = true;
-    },
-    updateChart7Data(iligDistrict1, indd) {
-      const data2 = this.chartData7.datasets[0].data;
-
-      const totalDistrict1Count = Object.values(iligDistrict1).reduce((total, count) => total + count, 0);
-
-      data2[indd] = totalDistrict1Count;
-
-      this.$forceUpdate(); // Force Vue to re-render the chart
-      this.chartDataReady = true;
-    },
     resetChartData() {
-      this.chartData1.datasets[0].data = [0, 0, 0, 0];
-      this.chartData2.datasets[0].data = [0, 0];
-      this.chartData3.datasets[0].data = [0];
-      this.chartData4.datasets[0].data = [0];
-      this.chartData5.datasets[0].data = [0];
-      this.chartData6.datasets[0].data = [0];
-      this.chartData7.datasets[0].data = [0];
-      this.chartDataReady = false;
+      this.chartData1 = {
+        ...this.chartData1,
+        datasets: [
+          {
+            ...this.chartData1.datasets[0],
+            data: [0, 0, 0, 0]
+          }
+        ]
+      };
+
+      this.chartData2 = {
+        ...this.chartData2,
+        datasets: [
+          {
+            ...this.chartData2.datasets[0],
+            data: [0, 0]
+          }
+        ]
+      };
+
+      this.chartData3 = {
+        ...this.chartData3,
+        datasets: [
+          {
+            ...this.chartData3.datasets[0],
+            data: [0, 0]
+          }
+        ]
+      };
+
+      this.chartData4 = {
+        ...this.chartData4,
+        datasets: [
+          {
+            ...this.chartData4.datasets[0],
+            data: [0, 0]
+          }
+        ]
+      };
+
+      this.chartData5 = {
+        ...this.chartData5,
+        datasets: [
+          {
+            ...this.chartData5.datasets[0],
+            data: [0]
+          }
+        ]
+      };
+
+      this.chartData6 = {
+        ...this.chartData6,
+        datasets: [
+          {
+            ...this.chartData6.datasets[0],
+            data: [0, 0]
+          }
+        ]
+      };
+
+      this.chartData7 = {
+        ...this.chartData7,
+        datasets: [
+          {
+            ...this.chartData7.datasets[0],
+            data: [0]
+          }
+        ]
+      };
     }
   }
-}
+};
 </script>
+
 <style scoped>
-.container {
+.container1 {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
 }
 
 .bartable {
   display: flex;
-  flex-direction: column repeat(auto-fit, minmax(200px, 2fr));
-
+  flex-direction: row;
 }
 
 .bartable1 {
   display: flex;
-  flex-direction: column repeat(auto-fit, minmax(200px, 2fr));
+  flex-direction: row;
 }
 
 .box {
   height: 200px;
   margin-right: 50px;
+}
+
+.box h1 {
+  margin: 0;
+  font-weight: normal;
 }
 </style>

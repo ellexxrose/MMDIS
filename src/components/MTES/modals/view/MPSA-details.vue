@@ -3,10 +3,12 @@
         <!-- Background overlay -->
         <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
         
-        <div class="relative rounded-2xl p-5 bg-zinc-100 w-full max-w-[50rem] mx-4">
-            <h3 id="modal-title" class="text-xl font-medium text-gray-900 text-center p-4">Application Details</h3>
+        <div class="relative mx-4 flex w-full max-w-[50rem] max-h-[90vh] flex-col overflow-hidden rounded-2xl bg-zinc-100 shadow-xl">
+            <h3 id="modal-title" class=" flex-shrink-0 border-b bg-zinc-100 px-5 py-4 text-center text-xl font-medium text-gray-900">
+            Application Details
+            </h3>
             
-            <div class="table-container">
+            <div class="table-container min-h-0 flex-1 overflow-y-auto px-5 py-4">
                 <table class="w-full border-collapse rounded-lg overflow-hidden">
                     <tbody>
                         <tr>
@@ -57,8 +59,36 @@
                             <td class="border py-2 px-4">{{ details.date_filed }}</td>
                         </tr>
                         <tr>
-                            <td class="border font-bold py-2 px-4 bg-green-300 w-60">Others:</td>
-                            <td class="border py-2 px-4">{{ details.others }}</td>
+<td
+                            class="
+                            w-60 border bg-green-300
+                            px-4 py-2 align-top font-bold
+                            "
+                        >
+                            Others:
+                        </td>
+
+                        <td class="border px-4 py-2 align-top">
+                            <div
+                            v-if="
+                                othersParagraphs &&
+                                othersParagraphs.length > 0
+                            "
+                            class="others-content"
+                            >
+                            <p
+                                v-for="(paragraph, index) in (othersParagraphs || [])"
+                                :key="index"
+                                class="others-paragraph"
+                            >
+                                {{ paragraph }}
+                            </p>
+                            </div>
+
+                            <span v-else class="text-gray-400">
+                            No additional information
+                            </span>
+                        </td>
                         </tr>
                         <tr>
                             <td class="border font-bold py-2 px-4 bg-amber-200 w-60">Stage of Processing:</td>
@@ -94,7 +124,7 @@
                 </table>
             </div>
   
-            <div class="flex justify-center mt-8 gap-4">
+            <div class="flex flex-shrink-0 justify-center gap-4 border-t bg-zinc-100 px-5 py-4">
                 <button @click="navigateToMandatoryReqMPSA(detail_id)" class="w-auto px-4 py-2 bg-green-800 text-white rounded-md hover:bg-green-300 hover:text-black">Next</button>
                 <button @click="Exit" type="button" class="w-auto px-4 py-2 rounded-md hover:bg-red-700 bg-red-800 text-white">Close</button>
             </div>
@@ -113,23 +143,67 @@
     },
     data() {
         return {
-            details: [],
+            details: {},
         };
     },
     mounted() {
-        this.fetchDetails();
-        this.details.forEach((detail, index) => {
-            this.checkForComment(detail.id, index);
-        });
+    this.fetchDetails();
     },
     computed: {
-        filteredAreas() {
+            filteredAreas() {
             return [
-                this.details.area_hectares,
-                this.details.area_hectares1,
-                this.details.area_hectares2,
-                this.details.area_hectares3
-            ].filter(value => value); // Removes null, undefined, or empty values
+                this.details?.area_hectares,
+                this.details?.area_hectares1,
+                this.details?.area_hectares2,
+                this.details?.area_hectares3
+            ].filter(value => {
+                return (
+                value !== null &&
+                value !== undefined &&
+                String(value).trim() !== '' &&
+                String(value).trim().toLowerCase() !== 'null'
+                );
+            });
+            },
+                othersParagraphs() {
+            const value = this.details?.others;
+
+            if (
+                value === null ||
+                value === undefined ||
+                String(value).trim() === '' ||
+                String(value).trim().toLowerCase() === 'null'
+            ) {
+                return [];
+            }
+
+            const normalizedText = String(value)
+                .replace(/<br\s*\/?>/gi, '\n')
+                .replace(/\\r\\n/g, '\n')
+                .replace(/\\n/g, '\n')
+                .replace(/\\r/g, '\n')
+                .replace(/\r\n/g, '\n')
+                .replace(/\r/g, '\n')
+                .trim();
+
+            if (!normalizedText) {
+                return [];
+            }
+
+            const hasBlankLines = /\n\s*\n/.test(normalizedText);
+
+            const paragraphs = hasBlankLines
+                ? normalizedText.split(/\n\s*\n+/)
+                : normalizedText.split(/\n+/);
+
+            return paragraphs
+                .map(paragraph =>
+                    paragraph
+                        .replace(/\n+/g, ' ')
+                        .replace(/\s+/g, ' ')
+                        .trim()
+                )
+                .filter(Boolean);
         }
     },
     methods: {
@@ -154,15 +228,7 @@
                 console.error('Error fetching details:', error);
             }
         },
-        async checkForComment(id, index) {
-            try {
-                const response = await fetch(`/comments/has/${id}`);
-                const data = await response.json();
-                this.details[index].hasComment = data.hasComment;
-            } catch (error) {
-                console.error('Error fetching comment status:', error);
-            }
-        },
+
         navigateToMandatoryReqMPSA(detail_id) {
             this.$router.push({
                 path: `/MandatoryRequirements/${detail_id}`
@@ -171,3 +237,28 @@
     }
   }
   </script>
+  <style scoped>
+.others-content {
+  display: block;
+  width: 100%;
+  text-align: justify;
+  text-justify: inter-word;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.others-paragraph {
+  display: block;
+  width: 100%;
+  margin: 0 0 10px 0;
+  text-align: justify;
+  text-justify: inter-word;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.others-paragraph:last-child {
+  margin-bottom: 0;
+}
+</style>

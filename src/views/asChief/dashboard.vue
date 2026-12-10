@@ -19,14 +19,14 @@
     </div>
   </template>
   
-  <script setup>
-  import Header from '../../components/header.vue'
-  import UserBtn from '../../components/user-dbbtn.vue'
-  </script>
+
   
   <script>
-  
+  import Header from '../../components/header.vue'
+  import UserBtn from '../../components/user-dbbtn.vue'
   export default {
+    components: { Header, UserBtn},
+    
     methods: {
       navigateToFirstPage() {
         // Use router.push to navigate to '/applicationpage'

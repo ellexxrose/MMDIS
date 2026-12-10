@@ -12,7 +12,7 @@
     </div>
 
     <!-- Chart Section -->
-  <div class="flex w-full shadow-xl justify-center mt-2">
+  <div v-if="!isViewer" class="flex w-full shadow-xl justify-center mt-2">
     <div class="flex flex-col bg-white text-gray-700 w-6/12 p-4 ">
       <!-- Bar Chart Section -->
       <div class="pt-6">
@@ -24,14 +24,14 @@
 
 
   <!-- Total Sum Section -->
-  <div class="flex bg-white justify-between pl-4 pt-4">
+  <div v-if="!isViewer" class="flex bg-white justify-between pl-4 pt-4">
     <h2 class="flex text-xl font-semibold">
       There are {{ totalSum }} total sum of PCMRB Meetings.
     </h2>
   </div>
 
   <!-- Search and Add Section -->
-  <div class="flex justify-between mt-8">
+  <div v-if="!isViewer" class="flex justify-between mt-8">
     <!-- Search Input Container -->
     <div class="flex w-2/5 ml-2">
       <!-- Search Icon -->
@@ -44,9 +44,9 @@
       <input v-model="searchQuery" @input="debouncedSearch" type="search" id="default-search" class="block w-full p-4 text-sm text-gray-900 border border-gray-300 rounded-r-lg bg-gray-50 focus:ring-blue-500 focus:border-blue-500" placeholder="Search month, client, or mmd personnel ..." required />
     </div>
 
-      <div class="flex content-center gap-3">
+      <div v-if="!isViewer" class="flex content-center gap-3">
         <button 
-            v-if="!isMMD" 
+            v-if="!isReadOnly"
             @click="showModal = true" 
             class="bg-amber-400 hover:bg-amber-100 h-12 px-4 text-black rounded-lg">
             Add New Data
@@ -86,7 +86,7 @@
               </span>
             </th>
             <th scope="col" class="px-6 py-3 text-center">Proof of MOV Uploaded</th>
-            <th v-if="!isMMD" scope="col" class="px-6 py-3 flex justify-center">Action</th>
+            <th v-if="!isReadOnly" scope="col" class="px-6 py-3 flex justify-center">Action</th>
           </tr>
         </thead>
         <tbody>
@@ -101,8 +101,8 @@
             </td>
             <td class="px-6 py-4 flex justify-center">
             <!-- edit entry -->
-            <button v-if="!isMMD" @click="openUpdateModal(entry.ID)" class="bg-grey-100 text-white px-2 py-1 rounded"><img src="../../assets/icons/edit.png" style="width: 25px;"></button> 
-            <button v-if="!isMMD" @click="deleteEntry(entry.ID)" class="bg-grey-100 text-white px-2 py-1 rounded "><img src="../../assets/icons/remove.png" style="width: 20px;"></button>
+            <button v-if="!isReadOnly" @click="openUpdateModal(entry.ID)" class="bg-grey-100 text-white px-2 py-1 rounded"><img src="../../assets/icons/edit.png" style="width: 25px;"></button> 
+            <button v-if="!isReadOnly" @click="deleteEntry(entry.ID)" class="bg-grey-100 text-white px-2 py-1 rounded "><img src="../../assets/icons/remove.png" style="width: 20px;"></button>
             </td>
           </tr>
         </tbody>
@@ -159,7 +159,7 @@
                 </div>
 
                 <div class="mt-2 flex justify-between">
-                  <p class="mr-5">Proof of MOV:<span class="text-red-500">*</span></p>
+                  <p class="mr-5">Proof of MOV:</p>
                   <input ref="MOVpdf" type="file" accept="application/pdf" class="w-72 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                 </div>
 
@@ -202,7 +202,7 @@
             </div>
             <!-- Message -->
             <p class="text-sm text-gray-600 mb-1">
-              Are you sure you want to <span class="font-semibold text-red-600">delete ALL</span> Ore Sample Transport Certificate entries?
+              Are you sure you want to <span class="font-semibold text-red-600">delete ALL</span> PCMRB entries?
             </p>
             <p class="text-sm text-gray-500">
               This action <span class="font-semibold">cannot be undone</span>. All records and associated PDF files will be permanently removed.
@@ -344,6 +344,24 @@ data() {
 },
 
 computed: {
+  isViewer() {
+  return (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+    .toLowerCase()
+    .trim() === 'asviewer'
+  },
+
+    isCrossViewer() {
+      const ownSection = (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+        .toLowerCase()
+        .trim()
+      const allowedSections = JSON.parse(localStorage.getItem('allowed_sections') || '[]')
+      const pageSection = 'mtss'
+      return allowedSections.includes(pageSection) && ownSection !== pageSection
+    },
+    isReadOnly() {
+      return this.isViewer || this.isMMD || this.isCrossViewer
+    },
+
   filteredEntries() {
     return this.getFilteredAndSortedData();
   },
@@ -413,24 +431,59 @@ methods: {
         });
     },
 
-  fetchPCMRB() {
-    axios.get(`${API_BASE_URL}/api/MonitoringPCMRB`)
-      .then(response => {
-        this.pcmrb = response.data;
-      })
-      .catch(error => {
-        console.error('Error fetching PCMRB:', error);
-        alert('Failed to load data. Please check if the backend server is running.');
-      });
-  },
+    async fetchPCMRB() {
+      try {
+        const role = (localStorage.getItem('section') || localStorage.getItem('userRole') || '').toLowerCase().trim()
+
+        if (role === 'asviewer') {
+          const viewerId = localStorage.getItem('userId')
+          const approvedType = (localStorage.getItem('approved_application_type') || '').trim().toLowerCase()
+          const approvedName = (localStorage.getItem('approved_applicant_name') || '').trim()
+
+          if (approvedType !== 'pcmrb') {
+            alert(`You only have access to ${approvedType || 'approved data'}.`)
+            this.$router.push('/asViewer/mtss')
+            return
+          }
+
+          const accessRes = await axios.post(`${API_BASE_URL}/api/viewer-has-access`, {
+            viewer_account_id: viewerId,
+            section: 'mtss',
+            application_type: approvedType,
+            applicant_name: approvedName
+          })
+
+          if (!accessRes.data.has_access) {
+            alert('You do not have access to this data.')
+            this.$router.push('/asViewer')
+            return
+          }
+
+          const response = await axios.get(`${API_BASE_URL}/api/MonitoringPCMRB`, {
+            params: {
+              viewer: 1,
+              meetings_conducted: approvedName
+            }
+          })
+
+          this.pcmrb = response.data
+        } else {
+          const response = await axios.get(`${API_BASE_URL}/api/MonitoringPCMRB`)
+          this.pcmrb = response.data
+        }
+      } catch (error) {
+        console.error('Error fetching PCMRB:', error)
+        alert('Failed to load data.')
+      }
+    },
 
   addNewEntry() {
     const fileInput = this.$refs.MOVpdf.files[0] || null; // Use null if no file is selected
 
     // Client-side validation for required fields
-    if (!this.newEntry.month || !this.newEntry.meetings_conducted || !this.newEntry.province_huc || !this.newEntry.meeting_date || !fileInput) {
-      alert('All fields are required, including the Proof of MOV file.');
-      return;
+      if (!this.newEntry.month || !this.newEntry.meetings_conducted || !this.newEntry.province_huc || !this.newEntry.meeting_date) {
+        alert('Please fill in all required fields.');
+        return;
     }
 
     if (fileInput && fileInput.size > 5 * 1024 * 1024) { // 5MB limit
@@ -448,6 +501,8 @@ methods: {
     formData.append('meetings_conducted', this.newEntry.meetings_conducted);
     formData.append('province_huc', this.newEntry.province_huc);
     formData.append('meeting_date', this.newEntry.meeting_date);
+    formData.append('created_by', localStorage.getItem('userId'));
+    formData.append('updated_by', localStorage.getItem('userId'));
 
     if (fileInput) {
       formData.append('MOVpdf', fileInput);
@@ -556,10 +611,10 @@ methods: {
   async handleUpdate() {
 
         // Client-side validation for required fields
-        if (!this.newEntry.month || !this.newEntry.meetings_conducted || !this.newEntry.province_huc || !this.newEntry.meeting_date || !fileInput) {
-      alert('All fields are required, including the Proof of MOV file.');
-      return;
-    }
+      if (!this.updateEntry.month || !this.updateEntry.meetings_conducted || !this.updateEntry.province_huc || !this.updateEntry.meeting_date) {
+        alert('Please fill in all required fields.');
+        return;
+      }
       console.log(this.file);
 
       // Validate file size
@@ -580,6 +635,7 @@ methods: {
       formData.append('meetings_conducted', this.updateEntry.meetings_conducted);
       formData.append('province_huc', this.updateEntry.province_huc);
       formData.append('meeting_date', this.updateEntry.meeting_date);
+      formData.append('updated_by', localStorage.getItem('userId'));
 
       // Append the file if selected
         // ✅ If new file uploaded

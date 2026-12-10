@@ -12,7 +12,7 @@
     </div>
 
     <!-- Chart Section -->
-    <div class="flex w-full shadow-xl mt-2">
+    <div v-if="!isViewer" class="flex w-full shadow-xl mt-2">
       <!-- Left Content Section: Area Status Clearance -->
       <div class="flex flex-col bg-white text-gray-700 w-6/12 pl-8 ">
         <!-- Bar Chart Section -->
@@ -31,7 +31,7 @@
     </div>
 
     <!-- Total Sum Section -->
-    <div class="flex bg-white justify-between pl-4">
+    <div v-if="!isViewer" class="flex bg-white justify-between pl-4">
       <h2 class="flex text-xl font-semibold">
         There are {{ totalSum }} total sum of released Inventory Reports.
       </h2>
@@ -55,13 +55,14 @@
 
       <div class="flex content-center gap-3">
         <button 
+            v-if="!isReadOnly"
             @click="downloadSummary" 
             class="bg-blue-400 hover:bg-blue-100 h-12 px-4 text-white rounded-lg">
             Download Summary
         </button>
 
         <button 
-            v-if="!isMMD" 
+            v-if="!isReadOnly"
             @click="showModal = true" 
             class="bg-amber-400 hover:bg-amber-100 h-12 px-4 text-black rounded-lg">
             Add New Data
@@ -123,7 +124,7 @@
             </th>
             <th scope="col" class="px-6 py-3">MMD Personnel</th>
             <th scope="col" class="px-6 py-3 text-center">Proof of MOV Uploaded</th>
-            <th v-if="!isMMD" scope="col" class="px-6 py-3 flex justify-center">Action</th>
+            <th v-if="!isReadOnly" scope="col" class="px-6 py-3 flex justify-center">Action</th>
           </tr>
         </thead>
         <tbody>
@@ -144,9 +145,13 @@
             <td class="px-6 py-4 text-center">
               <button @click="openPDF(entry.MOVpdf)" class="bg-red-500 text-white px-2 py-1 rounded">View</button>
             </td>
-            <td class="px-6 py-4 flex justify-center">
-              <button v-if="!isMMD" @click="openUpdateModal(entry.id)" class="bg-grey-100 text-white px-2 py-1 rounded"><img src="../../assets/icons/edit.png" style="width: 25px;"></button>
-              <button v-if="!isMMD" @click="deleteEntry(entry.id)" class="bg-grey-100 text-white px-2 py-1 rounded "><img src="../../assets/icons/remove.png" style="width: 20px;"></button>
+            <td v-if="!isReadOnly" class="px-6 py-4 flex justify-center">
+              <button @click="openUpdateModal(entry.id)" class="bg-grey-100 text-white px-2 py-1 rounded">
+                <img src="../../assets/icons/edit.png" style="width: 25px;">
+              </button>
+              <button @click="deleteEntry(entry.id)" class="bg-grey-100 text-white px-2 py-1 rounded">
+                <img src="../../assets/icons/remove.png" style="width: 20px;">
+              </button>
             </td>
           </tr>
         </tbody>
@@ -481,9 +486,27 @@ export default {
     };
   },
   computed: {
+    isViewer() {
+      return (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+        .toLowerCase()
+        .trim() === 'asviewer'
+    },
+
+    isCrossViewer() {
+      const ownSection = (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+        .toLowerCase()
+        .trim()
+      const allowedSections = JSON.parse(localStorage.getItem('allowed_sections') || '[]')
+      const pageSection = 'mtss'
+      return allowedSections.includes(pageSection) && ownSection !== pageSection
+    },
+    isReadOnly() {
+      return this.isViewer || this.isMMD || this.isCrossViewer
+    },
     filteredEntries() {
       return this.getFilteredAndSortedData();
     },
+
     totalSum() {
     const latestYear = Math.max(...this.inventory.map(item => new Date(item.released_date).getFullYear()));
     return this.inventory
@@ -561,14 +584,50 @@ export default {
         });
     },
 
-    fetchInventory() {
-      axios.get(`${API_BASE_URL}/api/MonitoringInventory`)
-        .then(response => {
-          this.inventory = response.data;
+    async fetchInventory() {
+      try {
+        const role = (localStorage.getItem('section') || localStorage.getItem('userRole') || '').toLowerCase().trim()
+
+        if (role === 'asviewer') {
+          const viewerId = localStorage.getItem('userId')
+          const approvedType = (localStorage.getItem('approved_application_type') || '').trim().toLowerCase()
+          const approvedName = (localStorage.getItem('approved_applicant_name') || '').trim()
+
+          if (approvedType !== 'inventory') {
+            alert(`You only have access to ${approvedType || 'approved data'}.`)
+            this.$router.push('/asViewer/mtss')
+            return
+          }
+
+          const accessRes = await axios.post(`${API_BASE_URL}/api/viewer-has-access`, {
+            viewer_account_id: viewerId,
+            section: 'mtss',
+            application_type: approvedType,
+            applicant_name: approvedName
+          })
+
+          if (!accessRes.data.has_access) {
+            alert('You do not have access to this data.')
+            this.$router.push('/asViewer')
+            return
+          } 
+          
+        const response = await axios.get(`${API_BASE_URL}/api/MonitoringInventory`, {
+          params: {
+            viewer: 1,
+            approved_location: approvedName
+          }
         })
-        .catch(error => {
-          console.error('Error fetching inventory:', error);
-        });
+
+          this.inventory = response.data
+        } else {
+          const response = await axios.get(`${API_BASE_URL}/api/MonitoringInventory`)
+          this.inventory = response.data
+        }
+      } catch (error) {
+        console.error('Error fetching inventory:', error)
+        alert('Failed to load data.')
+      }
     },
     addNewEntry() {
 
@@ -590,6 +649,8 @@ export default {
 
       const formData = new FormData();
       formData.append('month', this.newEntry.month);
+      formData.append('created_by', localStorage.getItem('userId'));
+      formData.append('updated_by', localStorage.getItem('userId'));
       formData.append('province', this.newEntry.province);
       formData.append('city_municipality', this.newEntry.city_municipality);
       formData.append('barangay', this.newEntry.barangay);
@@ -749,6 +810,7 @@ export default {
         // const formData = this.updateEntry;
         const formData = new FormData();
         formData.append('month', this.updateEntry.month);
+        formData.append('updated_by', localStorage.getItem('userId'));
         formData.append('province', this.updateEntry.province);
         formData.append('city_municipality', this.updateEntry.city_municipality);
         formData.append('barangay', this.updateEntry.barangay);

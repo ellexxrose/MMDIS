@@ -269,22 +269,39 @@ export default {
 
     return monthlyData;
   },
-  provinceData() {
-      const latestYear = Math.max(...this.csag.map(item => new Date(item.released).getFullYear()));
-      const provinceTotals = {};
+provinceData() {
+  const provinceTotals = {};
 
-      this.csag.forEach(csag => {
-        const Year = new Date(csag.released);
-        if (Year.getFullYear() === latestYear) {
-          if (!provinceTotals[csag.province]) {
-            provinceTotals[csag.province] = 0;
-          }
-          provinceTotals[csag.province]++;
-        }
-      });
+  if (!this.activeReleasedYear) return provinceTotals;
 
-      return provinceTotals;
-  },
+  this.csag.forEach(item => {
+    if (!item.released) return;
+
+    const releaseDate = new Date(item.released);
+
+    if (releaseDate.getFullYear() !== this.activeReleasedYear) return;
+
+    const cityMunicipality = String(item.city_municipality || '')
+      .trim()
+      .toLowerCase();
+
+    const province = String(item.province || 'Unknown')
+      .trim()
+      .toUpperCase();
+
+    // Separate Cagayan de Oro City from Misamis Oriental
+    const chartLabel =
+      cityMunicipality === 'cagayan de oro city' ||
+      cityMunicipality === 'city of cagayan de oro'
+        ? 'CAGAYAN DE ORO CITY'
+        : province;
+
+    provinceTotals[chartLabel] =
+      (provinceTotals[chartLabel] || 0) + 1;
+  });
+
+  return provinceTotals;
+},
   year() {
     return new Date().getFullYear();
   }

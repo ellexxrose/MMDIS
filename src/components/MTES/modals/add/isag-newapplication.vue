@@ -1,6 +1,6 @@
 <template>
   <!-- Modal -->
-  <div v-if="showModal" class="fixed inset-0 overflow-y-auto" style="z-index: 10;">
+  <div v-if="show" class="fixed inset-0 overflow-y-auto" style="z-index: 10;">
     <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
       <!-- Background overlay -->
       <div class="fixed inset-0 transition-opacity" aria-hidden="true">
@@ -16,7 +16,7 @@
               <h3 id="modal-title" class="flex justify-center text-xl leading-6 font-medium text-gray-900 p-4">Application Form</h3>
               <div class="grid grid-cols-2 gap-4 mt-2">
                 <div class="items-center">
-                  <p class="flex">Applicant Name:<p class="pl-1 text-red-500">*</p></p>
+                  <p class="flex">Applicant Name:<span class="pl-1 text-red-500">*</span></p>
                   <input v-model="detailstoadd.tenement_name" type="text" class="w-full bg-green-300 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                 </div>
                 <div class="items-center">
@@ -27,24 +27,37 @@
 
               <!-- First Set of Dropdowns (Always Visible) -->
               <div class="mt-2">
-                <p class="flex mr-5">Location 1:<p class="pl-1 text-red-500">*</p></p>
-                <select @change="handleRegion(0, $event)" class="w-full bg-green-300 rounded-md text-center">
-                  <option value="" disabled selected>- - - - Select a Region - - - -</option>
-                  <option v-for="region in regions" :value="region.region_code" :key="region.region_code">{{ region.region_name }}</option>
+                <p class="flex mr-5">Location 1:<span class="pl-1 text-red-500">*</span></p>
+                <select
+                  v-model="locations[0].regionCode"
+                  @change="handleRegion(0, $event)"
+                  class="w-full bg-green-300 rounded-md text-center"
+                >
+                  <option value="" disabled>
+                    - - - - Select a Region - - - -
+                  </option>
+
+                  <option
+                    v-for="region in regions"
+                    :key="region.region_code"
+                    :value="region.region_code"
+                  >
+                    {{ region.region_name }}
+                  </option>
                 </select>
-                <select @change="handleProvince(0, $event)" class="w-full bg-green-300 rounded-md mt-2 text-center">
+                <select v-model="locations[0].provinceCode" @change="handleProvince(0, $event)" class="w-full bg-green-300 rounded-md mt-2 text-center">
                   <option value="" disabled selected>- - - - Select Province - - - - </option>
                   <option v-for="province in locations[0].provinces" :value="province.province_code" :key="province.province_code">{{ province.province_name }}</option>
                 </select>
-                <select @change="handleCity(0, $event)" class="w-full bg-green-300 rounded-md mt-2 text-center">
+                <select  v-model="locations[0].cityCode" @change="handleCity(0, $event)" class="w-full bg-green-300 rounded-md mt-2 text-center">
                   <option value="" disabled selected>- - - - Select City - - - - </option>
                   <option v-for="city in locations[0].cities" :value="city.city_code" :key="city.city_code">{{ city.city_name }}</option>
                 </select>
-                <select @change="handleBarangay(0, $event)"class="w-full bg-green-300 rounded-md mt-2 text-center">
+                <select  v-model="locations[0].barangayCode" @change="handleBarangay(0, $event)"class="w-full bg-green-300 rounded-md mt-2 text-center">
                   <option value="" disabled selected>- - - - Select Barangay - - - -</option>
                   <option v-for="barangay in locations[0]?.barangays" :key="barangay.brgy_code" :value="barangay.brgy_code">  {{ barangay.brgy_name }} </option>
                 </select>
-                <p class="flex">Area (HA):<p class="pl-1 text-red-500">*</p></p>
+                <p class="flex">Area (HA):<span class="pl-1 text-red-500">*</span></p>
                 <input v-model="detailstoadd.area_hectares" type="number" class="w-full bg-green-300 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
               </div>
               
@@ -79,24 +92,31 @@
 
               <div class="grid grid-cols-2 gap-4 mt-2">
                 <div class="items-center">
-                  <p class="flex">Commodity:<p class="pl-1 text-red-500">*</p></p>
+                  <p class="flex">Commodity:<span class="pl-1 text-red-500">*</span></p>
                   <input v-model="detailstoadd.commodity" type="text" class="w-full pl-1 pr-1 bg-green-300 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                 </div>
                 <div class="items-center">
-                  <p class="flex">Date Filed:<p class="pl-1 text-red-500">*</p></p>
+                  <p class="flex">Date Filed:<span class="pl-1 text-red-500">*</span></p>
                   <input v-model="detailstoadd.date_filed" type="date" class="text-center w-full pl-1 pr-1 bg-green-300 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                 </div>
               </div>
-              <div class="items-center">
-                  <p class="">Others:</p>
-                  <input v-model="detailstoadd.others" type="text" class="w-full pl-1 pr-1 bg-green-300 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+              <div class="items-center mt-2">
+                <p>Others:</p>
+
+                <textarea
+                  v-model="detailstoadd.others"
+                  rows="5"
+                  placeholder="Enter additional information..."
+                  style="text-align: justify;"
+                  class="w-full min-h-[120px] resize-y rounded-md border border-gray-300 bg-green-300 px-3 py-2 text-sm leading-relaxed shadow-sm focus:border-indigo-300 focus:outline-none focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
+                ></textarea>
               </div>
                 <h3 class="flex justify-center text-base leading-6 font-medium text-gray-900 p-4">Applicant's Details</h3>
                 <div class="mt-2 grid grid-cols-2 gap-4">
                   <!-- Left Column -->
                   <div>
                     <div class="items-center">
-                      <p class="flex mr-2 w-40">Category:<p class="pl-1 text-red-500">*</p></p>
+                      <p class="flex mr-2 w-40">Category:<span class="pl-1 text-red-500">*</span></p>
                       <select
                         v-model="selectedCategory"
                         class="w-full pl-1 pr-1 bg-green-300 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
@@ -117,8 +137,8 @@
                     </div>
 
                     <div class="items-center mt-2">
-                      <p class="flex mr-2 w-40">Contact Number:<p class="pl-1 text-red-500">*</p></p>
-                      <input v-model="contactnum" type="text" @input="formatContactNum" 
+                      <p class="flex mr-2 w-40">Contact Number:</p>
+                      <input v-model="contactnum" type="text"
                         class="w-full pl-1 pr-1 bg-green-300 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                     </div>
                   </div>
@@ -126,22 +146,18 @@
                   <!-- Right Column -->
                   <div>
                     <div class="items-center">
-                      <p class="flex mr-2 w-40">Email Address:<p class="pl-1 text-red-500">*</p></p>
-                      <input v-model="detailstoadd.email" type="text" required 
+                      <p class="flex mr-2 w-40">Email Address:</p>
+                      <input v-model="detailstoadd.email" type="text" 
                         class="w-full pl-1 pr-1 bg-green-300 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                     </div>
 
                     <div class="items-center mt-2">
-                      <p class="flex mr-2 w-40">Address:<p class="pl-1 text-red-500">*</p></p>
+                      <p class="flex mr-2 w-40">Address:<span class="pl-1 text-red-500">*</span></p>
                       <input v-model="detailstoadd.address" type="text" required 
                         class="w-full pl-1 pr-1 bg-green-300 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                     </div>
 
-                    <div class="items-center mt-2">
-                      <p class="mr-2 w-40">Others:</p>
-                      <input v-model="detailstoadd.oth_rs" type="text" required 
-                        class="w-full pl-1 pr-1 bg-green-300 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
-                    </div>
+ 
                   </div>
                 </div>
 
@@ -161,8 +177,8 @@
                     <span class="ml-2">Denied</span>
                   </label>
                   <label class="inline-flex items-center m-2">
-                    <input v-model="detailstoadd.status"type="radio" name="options" value="Issued Expired" class="form-radio h-4 w-4 text-green-600 border-gray-300 focus:ring-green-500"/>
-                    <span class="ml-2">Issued Expired</span>
+                    <input v-model="detailstoadd.status"type="radio" name="options" value="Expired" class="form-radio h-4 w-4 text-green-600 border-gray-300 focus:ring-green-500"/>
+                    <span class="ml-2">Expired</span>
                   </label>
                 </div>
 
@@ -208,11 +224,23 @@
                   </select>
                 </div>
 
-                <!-- Conditional input for Expiration Date when status is "Issued" -->
-                <div class="flex justify-between border-t" v-if="detailstoadd.status === 'Issued'">
-                  <p class="mr-5 mt-4">Expiration Date:<span class="pl-1 text-red-500">*</span></p>
-                  <input v-model="detailstoadd.expiration_date" type="date" class="mt-4 w-96 pl-1 pr-1 bg-green-300 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
-                </div>
+              <!-- Conditional input for Expiration Date when status is "Issued" -->
+              <div
+                v-if="['Issued', 'Expired'].includes(detailstoadd.status)"
+                class="flex justify-between border-t"
+                >
+                <p class="mr-5 mt-4">
+                  Expiration Date:
+                  <span class="pl-1 text-red-500">*</span>
+                </p>
+
+                <input
+                  v-model="detailstoadd.expiration_date"
+                  type="date"
+                  class="mt-4 w-96 pl-1 pr-1 bg-green-300 rounded-md border-gray-300 shadow-sm"
+                >
+              </div>
+
             </div>
           </div>
         </div>
@@ -244,6 +272,8 @@ export default {
   },
   data() {
     return {
+      draftKey: 'isag_new_application_draft',
+
       details: [],
       contactnum: '',
       selectedOngoingProcessing: '',
@@ -252,7 +282,6 @@ export default {
       regions: [],
       locations: [{ provinces: [], cities: [], barangays: [] }], // First location initialized
       visibleLocations: [], // Tracks additional locations
-      showModal: true,
       submissionStatus: '',
       detailstoadd: {
         tenement_name: '',
@@ -287,18 +316,106 @@ export default {
   },
   watch: {
     selectedCategory(newValue) {
-      if (newValue !== 'other') {
+      if (newValue !== 'Other') {
         this.otherCategory = '';
+      }
+    },
+      detailstoadd: {
+      deep: true,
+      handler() {
+        this.saveDraft();
+      }
+    },
+
+    contactnum() {
+      this.saveDraft();
+    },
+
+    selectedCategory() {
+      this.saveDraft();
+    },
+
+    otherCategory() {
+      this.saveDraft();
+    },
+
+    selectedOngoingProcessing() {
+      this.saveDraft();
+    },
+
+    visibleLocations: {
+      deep: true,
+      handler() {
+        this.saveDraft();
+      }
+    },
+
+    locations: {
+      deep: true,
+      handler() {
+        this.saveDraft();
       }
     },
   },
   created() {
-    
+    this.loadDraft();
+
     regions().then(response => {
       this.regions = response;
     });
   },
   methods: {
+
+    saveDraft() {
+      const draft = {
+        detailstoadd: this.detailstoadd,
+        contactnum: this.contactnum,
+        selectedCategory: this.selectedCategory,
+        otherCategory: this.otherCategory,
+        selectedOngoingProcessing: this.selectedOngoingProcessing,
+        visibleLocations: this.visibleLocations,
+        locations: this.locations
+      };
+
+      sessionStorage.setItem(this.draftKey, JSON.stringify(draft));
+    },
+
+    loadDraft() {
+      const savedDraft = sessionStorage.getItem(this.draftKey);
+
+      if (!savedDraft) return;
+
+      try {
+        const draft = JSON.parse(savedDraft);
+
+        this.detailstoadd = {
+          ...this.detailstoadd,
+          ...(draft.detailstoadd || {})
+        };
+
+        this.contactnum = draft.contactnum || '';
+        this.selectedCategory = draft.selectedCategory || '';
+        this.otherCategory = draft.otherCategory || '';
+        this.selectedOngoingProcessing =
+          draft.selectedOngoingProcessing || '';
+
+        this.visibleLocations = Array.isArray(draft.visibleLocations)
+          ? draft.visibleLocations
+          : [];
+
+        this.locations =
+          Array.isArray(draft.locations) && draft.locations.length
+            ? draft.locations
+            : this.locations;
+      } catch (error) {
+        console.error('Unable to restore ISAG draft:', error);
+        sessionStorage.removeItem(this.draftKey);
+      }
+    },
+
+    clearDraft() {
+      sessionStorage.removeItem(this.draftKey);
+    },
     handleRegion(index, event) {
       const regionName = event.target.selectedOptions[0].text;
       provinces(event.target.value).then(response => {
@@ -353,8 +470,13 @@ export default {
         missingFields.push('Applicant Name');
       }
 
-      if (!this.detailstoadd.province || !this.detailstoadd.city || !this.detailstoadd.barangay) {
-        missingFields.push('Complete Location 1 (Region, Province, City, Barangay)');
+      if (
+        !this.detailstoadd.province ||
+        !this.detailstoadd.city
+      ) {
+        missingFields.push(
+          "Complete Location 1 (Province and City)"
+        );
       }
 
       if (!this.detailstoadd.area_hectares) {
@@ -375,12 +497,15 @@ export default {
         missingFields.push('Other Category');
       }
 
-      if (!this.contactnum || this.contactnum.length !== 11) {
-        missingFields.push('Valid Contact Number (11 digits)');
-      }
+      // Email is optional, but must be valid when provided.
+      if (this.detailstoadd.email.trim()) {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-      if (!this.detailstoadd.email.trim()) {
-        missingFields.push('Email Address');
+        if (!emailRegex.test(this.detailstoadd.email)) {
+          missingFields.push(
+            "Valid Email Address (e.g., user@example.com)"
+          );
+        }
       }
 
       if (!this.detailstoadd.address.trim()) {
@@ -395,8 +520,11 @@ export default {
         missingFields.push('Stage of Processing');
       }
 
-      if (this.detailstoadd.status === 'Issued' && !this.detailstoadd.expiration_date) {
-        missingFields.push('Expiration Date');
+      if (
+        ['Issued', 'Expired'].includes(this.detailstoadd.status) &&
+        !this.detailstoadd.expiration_date
+      ) {
+        missingFields.push('Expiration Date')
       }
       
       
@@ -435,35 +563,34 @@ export default {
             this.detailstoadd.stage_of_processing = '-';
         }
 
-        // Include expiration_date if status is "Issued"
-        if (this.detailstoadd.status === 'Issued') {
-            formData.append('expiration_date', this.detailstoadd.expiration_date);
+        if (
+          ['Issued', 'Expired'].includes(this.detailstoadd.status)
+        ) {
+          formData.append(
+            'expiration_date',
+            this.detailstoadd.expiration_date
+          )
         }
 
 
         this.visibleLocations.forEach((_, index) => {
-            formData.append(`barangay${index + 1}`, this.detailstoadd[`barangay${index + 1}`]);
+            formData.append(`barangay${index + 1}`,  this.detailstoadd[`barangay${index + 1}`] || "");
             formData.append(`city${index + 1}`, this.detailstoadd[`city${index + 1}`]);
             formData.append(`province${index + 1}`, this.detailstoadd[`province${index + 1}`]);
             formData.append(`area_hectares${index + 1}`, this.detailstoadd[`area_hectares${index + 1}`]);
         });
 
         axios.post(`${API_BASE_URL}/add_details`, formData)
-            .then(response => {
-                alert('Details submitted successfully!');
-                location.reload(); // Refresh the page
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('Failed to submit details. Please check your input and try again.');
-            });
+          .then(() => {
+            alert('Details submitted successfully!');
+            this.$emit('saved');
+          })
+          .catch(error => {
+            console.error('Error:', error);
+            alert('Failed to submit details. Please check your input and try again.');
+          });
     },
-    formatContactNum() {
-      this.contactnum = this.contactnum.replace(/\D/g, '').slice(0, 11);
-      if (!this.contactnum.startsWith('09')) {
-        this.contactnum = '09';
-      }
-    },
+
 
 
   }

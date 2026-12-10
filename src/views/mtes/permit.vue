@@ -60,48 +60,107 @@
   
 </template>
 
-<script setup>
-import Header from '../../components/header.vue'
-import UserBtn from '../../components/user-dbbtn.vue'
-</script>
+
 
 <script>
+import Header from '../../components/header.vue'
+import UserBtn from '../../components/user-dbbtn.vue'
 import router from '../../router/index';
+import axios from 'axios';
+import { API_BASE_URL } from '../../config';
 
 export default {
+  components: {
+    Header,
+    UserBtn
+  },
+
   methods: {
+    async checkAccessAndNavigate(route, fallbackApplicationType) {
+      const userRole = (localStorage.getItem('section') || '').trim().toLowerCase()
+
+      if (userRole !== 'asviewer') {
+        this.$router.push(route)
+        return
+      }
+
+      const viewerId = localStorage.getItem('userId')
+      const approvedType = localStorage.getItem('approved_application_type')
+      const approvedName = localStorage.getItem('approved_applicant_name')
+
+      if (!viewerId) {
+        alert('User ID not found. Please log in again.')
+        this.$router.push('/login')
+        return
+      }
+
+      if (!approvedType || !approvedName) {
+        alert('No approved access found. Please open your approved access first.')
+        this.$router.push('/asViewer')
+        return
+      }
+
+      const normalizedApprovedType = (approvedType || '').trim().toLowerCase()
+      const normalizedClickedType = (fallbackApplicationType || '').trim().toLowerCase()
+
+      if (normalizedApprovedType !== normalizedClickedType) {
+        alert(`You only have access to ${approvedType}.`)
+        return
+      }
+
+      try {
+        const res = await axios.post(`${API_BASE_URL}/api/viewer-has-access`, {
+          viewer_account_id: viewerId,
+          section: 'mtes',
+          application_type: approvedType,
+          applicant_name: approvedName
+        })
+
+        if (!res.data.has_access) {
+          alert(`You do not have access to ${approvedType}. Request access first.`)
+          this.$router.push('/asViewer')
+          return
+        }
+
+        this.$router.push(route)
+      } catch (error) {
+        console.error('Access check failed:', error.response?.data || error)
+        alert(error.response?.data?.message || 'Unable to verify access.')
+      }
+    },
+
     navigateToFTTAdashboard() {
-    router.push('/ftta?type=permit');
+      this.checkAccessAndNavigate('/ftta?type=permit', 'ftta');
     },
     navigateToEPdashboard() {
-    router.push('/ep?type=permit');
+      this.checkAccessAndNavigate('/ep?type=permit', 'ep');
     },
     navigateToMPSAdashboard() {
-    router.push('/mpsa?type=permit');
+      this.checkAccessAndNavigate('/mpsa?type=permit', 'mpsa');
     },
     navigateToISAGdashboard() {
-    router.push('/isag?type=permit');
+      this.checkAccessAndNavigate('/isag?type=permit', 'isag');
     },
     navigateToMBdashboard() {
-    router.push('/mb?type=permit');
+      this.checkAccessAndNavigate('/mb?type=permit', 'mb');
     },
     navigateToMPLdashboard() {
-    router.push('/mpl?type=permit');
+      this.checkAccessAndNavigate('/mpl?type=permit', 'mpl');
     },
     navigateToMPPdashboard() {
-    router.push('/mpp?type=permit');
+      this.checkAccessAndNavigate('/mpp?type=permit', 'mpp');
     },
     navigateToOTPdashboard() {
-    router.push('/otp?type=permit');
+      this.checkAccessAndNavigate('/otp?type=permit', 'otp');
     },
     navigateToSSMCdashboard() {
-    router.push('/ssmc?type=permit');
+      this.checkAccessAndNavigate('/ssmc?type=permit', 'ssmc');
     },
     navigateToAMTRDdashboard() {
-    router.push('/amtrd?type=permit');
+      this.checkAccessAndNavigate('/amtrd?type=permit', 'amtrd');
     },
     navigateToMOEPdashboard() {
-    router.push('/moep?type=permit');
+      this.checkAccessAndNavigate('/moep?type=permit', 'moep');
     },
   }
 };

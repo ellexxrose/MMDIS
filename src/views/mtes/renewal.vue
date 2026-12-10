@@ -56,12 +56,31 @@
             <td class="border border-gray-300 p-3 text-sm">{{ displayValue(details.contact_no) }}</td>
           </tr>
 
-          <tr class="border border-gray-300">
-            <td class="border border-gray-300 p-3 text-sm font-medium">Others</td>
-            <td class="border border-gray-300 p-3 text-sm">{{ displayValue(details.others) }}</td>
-            <td class="border border-gray-300 p-3 text-sm font-medium">Others</td>
-            <td class="border border-gray-300 p-3 text-sm">{{ displayValue(details.oth_rs) }}</td>
-          </tr>
+    <tr class="border border-gray-300">
+          <td
+            class="border border-gray-300 p-3 text-sm font-medium align-top"
+            style="width: 210px;"
+          >
+            Others
+          </td>
+
+          <td
+            colspan="3"
+            class="border border-gray-300 p-3 text-sm align-top"
+          >
+            <div
+              v-if="details.others && details.others !== 'null'"
+              class="whitespace-pre-line leading-relaxed w-full"
+              style="
+                text-align: justify;
+                overflow-wrap: anywhere;
+                word-break: normal;
+              "
+            >
+              {{ details.others }}
+            </div>
+          </td>
+        </tr>
         </tbody>
       </table>
 
@@ -98,19 +117,19 @@
                 type="date"
                 class="h-[35px] w-full border px-2 rounded"
                 v-model="entry.chronology_date"
-                :disabled="userRole === 'mmd'"
+                :disabled="isReadOnly"
               />
             </td>
             <td class="border border-gray-300 p-3 py-2 text-sm font-medium">
               <textarea
                 class="min-h-[60px] w-full border px-2 py-1 rounded"
                 v-model="entry.chronology_remarks"
-                :disabled="userRole === 'mmd'"
+                :disabled="isReadOnly"
               ></textarea>
             </td>
             <td class="border border-gray-300 p-3 py-2 text-sm font-medium text-center">
               <button
-                v-if="userRole !== 'mmd'"
+                v-if="!isReadOnly"
                 @click="removeChronology(index)"
                 class="bg-red-500 text-white px-2 py-1 rounded"
               >
@@ -122,7 +141,7 @@
           <tr>
             <td colspan="3" class="border border-gray-300 p-3 text-center">
               <button
-                v-if="userRole !== 'mmd'"
+                v-if="!isReadOnly"
                 @click="addChronology"
                 class="bg-blue-500 text-white px-4 py-2 rounded"
               >
@@ -170,7 +189,7 @@
 
                 <textarea
                   v-model="req.requirement_text"
-                  :readonly="userRole === 'mmd'"
+                  :readonly="isReadOnly"
                   class="w-full border p-2 mt-2"
                   rows="6"
                   placeholder="Enter requirement"
@@ -178,7 +197,7 @@
               </div>
 
               <button
-                v-if="userRole !== 'mmd'"
+                v-if="!isReadOnly"
                 @click="removeRequirement(index)"
                 class="bg-red-500 text-white px-2 py-1 rounded text-xs"
               >
@@ -189,14 +208,22 @@
 
           <!-- UPLOAD COLUMN -->
           <td class="p-2 text-sm border border-gray-300 align-top">
-            <div v-if="userRole !== 'mmd'" class="mb-4">
+            <div  v-if="!isReadOnly" class="mb-4">
               <label class="text-sm text-gray-500">Files to upload:</label>
               <input
                 type="file"
                 multiple
                 accept=".pdf,.doc,.docx"
+                :disabled="isUpdating"
                 @change="handleRequirementUpload(index, $event, 'document')"
-                class="hover:bg-amber-100 flex h-10 rounded-md border bg-white px-3 py-2 text-sm text-gray-400 cursor-pointer w-full"
+                class="
+                  hover:bg-amber-100
+                  flex h-10 rounded-md border bg-white
+                  px-3 py-2 text-sm text-gray-400
+                  cursor-pointer w-full
+                  disabled:bg-gray-100
+                  disabled:cursor-not-allowed
+                "
               />
             </div>
 
@@ -221,7 +248,7 @@
                 </span>
 
                 <button
-                  v-if="userRole !== 'mmd'"
+                   v-if="!isReadOnly"
                   @click="deleteRequirementUpload(index, i)"
                   class="text-red-500 text-xs ml-2"
                 >
@@ -230,14 +257,22 @@
               </div>
             </div>
 
-            <div v-if="userRole !== 'mmd'" class="mb-4">
+            <div  v-if="!isReadOnly" class="mb-4">
               <label class="text-sm text-gray-500">Images to upload:</label>
               <input
                 type="file"
                 multiple
                 accept="image/*"
+                :disabled="isUpdating"
                 @change="handleRequirementUpload(index, $event, 'image')"
-                class="hover:bg-amber-100 flex h-10 rounded-md border bg-white px-3 py-2 text-sm text-gray-400 cursor-pointer w-full"
+                class="
+                  hover:bg-amber-100
+                  flex h-10 rounded-md border bg-white
+                  px-3 py-2 text-sm text-gray-400
+                  cursor-pointer w-full
+                  disabled:bg-gray-100
+                  disabled:cursor-not-allowed
+                "
               />
             </div>
 
@@ -262,7 +297,7 @@
                 </span>
 
                 <button
-                  v-if="userRole !== 'mmd'"
+                   v-if="!isReadOnly"
                   @click="deleteRequirementUpload(index, i)"
                   class="text-red-500 text-xs ml-2"
                 >
@@ -279,21 +314,21 @@
               <textarea
                 class="h-[120px] w-full border px-2 mb-3"
                 v-model="req.remarks"
-                :readonly="userRole === 'mmd'"
+                :readonly="isReadOnly"
               ></textarea>
 
               <label>Recommendations/Lacking Submission:</label>
               <textarea
                 class="h-[120px] w-full border p-2 text-red-600"
                 v-model="req.recommendation"
-                :readonly="userRole === 'mmd'"
+                :readonly="isReadOnly"
               ></textarea>
             </div>
           </td>
         </template>
       </tr>
 
-      <tr v-if="userRole !== 'mmd'">
+      <tr  v-if="!isReadOnly">
         <td colspan="3" class="border border-gray-300 p-3 text-center">
           <button
             @click="addRequirement"
@@ -414,7 +449,7 @@
 
     <!-- Overall Remarks/Status/Recommendations -->
     <p class="text-left text-xl font-semibold p-5">OVERALL REMARKS/ RECOMMENDATIONS</p>
-        <textarea class="rounded w-full p-2 border" style="height: 300px;" v-model="overallStatus"></textarea>
+        <textarea class="rounded w-full p-2 border" style="height: 300px;" v-model="overallStatus" :readonly="isReadOnly"></textarea>
 
 
       <!-- SIGNATURES -->
@@ -435,17 +470,17 @@
               type="text"
               placeholder="Name"
               class="border p-2 w-40"
-              :disabled="userRole === 'mmd'"
+              :disabled="isReadOnly"
             />
             <input
               v-model="person.designation"
               type="text"
               placeholder="Designation"
               class="border p-2 w-48"
-              :disabled="userRole === 'mmd'"
+              :disabled="isReadOnly"
             />
             <button
-              v-if="userRole !== 'mmd'"
+              v-if="!isReadOnly"
               @click="removeSignature('preparedBy', index)"
               class="bg-red-500 text-white px-2 py-1 rounded text-sm hover:bg-red-600"
               title="Remove signature"
@@ -455,7 +490,7 @@
           </div>
 
           <button
-            v-if="userRole !== 'mmd'"
+           v-if="!isReadOnly"
             @click="preparedBy.push(createEmptySignature())"
             class="bg-blue-500 text-white px-3 py-1 rounded text-sm mt-2"
           >
@@ -477,17 +512,17 @@
               type="text"
               placeholder="Name"
               class="border p-2 w-40"
-              :disabled="userRole === 'mmd'"
+              :disabled="isReadOnly"
             />
             <input
               v-model="person.designation"
               type="text"
               placeholder="Designation"
               class="border p-2 w-48"
-              :disabled="userRole === 'mmd'"
+              :disabled="isReadOnly"
             />
             <button
-              v-if="userRole !== 'mmd'"
+              v-if="!isReadOnly"
               @click="removeSignature('receivedBy', index)"
               class="bg-red-500 text-white px-2 py-1 rounded text-sm hover:bg-red-600"
               title="Remove signature"
@@ -497,7 +532,7 @@
           </div>
 
           <button
-            v-if="userRole !== 'mmd'"
+            v-if="!isReadOnly"
             @click="receivedBy.push(createEmptySignature())"
             class="bg-blue-500 text-white px-3 py-1 rounded text-sm mt-2"
           >
@@ -519,17 +554,17 @@
               type="text"
               placeholder="Name"
               class="border p-2 w-40"
-              :disabled="userRole === 'mmd'"
+              :disabled="isReadOnly"
             />
             <input
               v-model="person.designation"
               type="text"
               placeholder="Designation"
               class="border p-2 w-48"
-              :disabled="userRole === 'mmd'"
+              :disabled="isReadOnly"
             />
             <button
-              v-if="userRole !== 'mmd'"
+              v-if="!isReadOnly"
               @click="removeSignature('receivedNotedBy', index)"
               class="bg-red-500 text-white px-2 py-1 rounded text-sm hover:bg-red-600"
               title="Remove signature"
@@ -539,7 +574,7 @@
           </div>
 
           <button
-            v-if="userRole !== 'mmd'"
+            v-if="!isReadOnly"
             @click="receivedNotedBy.push(createEmptySignature())"
             class="bg-blue-500 text-white px-3 py-1 rounded text-sm mt-2"
           >
@@ -548,32 +583,118 @@
         </div>
       </div>
 
-      <div class="flex flex-col justify-center m-4">
-        <div>
-          <button
-            v-if="userRole !== 'mmd'"
-            class="text-white hover:text-gray-950 bg-green-800 hover:bg-green-100 w-36 h-10 rounded-md ml-2 hover:scale-105 transition-all duration-300"
-            @click="update"
+      <div class="flex flex-col justify-center items-center m-4">
+
+        <!-- UPDATE PROGRESS -->
+        <div
+          v-if="isUpdating"
+          class="mb-4 w-full max-w-md"
+        >
+          <!-- FILES ARE BEING UPLOADED -->
+          <template v-if="hasPendingUploads">
+            <div class="mb-1 flex justify-between text-sm">
+              <span>
+                {{
+                  uploadProgress < 100
+                    ? 'Uploading files...'
+                    : 'Processing and saving...'
+                }}
+              </span>
+
+              <span>{{ uploadProgress }}%</span>
+            </div>
+
+            <!-- PROGRESS BAR -->
+            <div
+              class="h-3 w-full overflow-hidden rounded-full bg-gray-200"
+            >
+              <div
+                class="h-full rounded-full bg-blue-600 transition-all duration-300"
+                :style="{
+                  width: `${uploadProgress}%`
+                }"
+              ></div>
+            </div>
+
+            <p
+              v-if="uploadProgress === 100"
+              class="mt-2 text-center text-xs text-gray-600"
+            >
+              Upload completed. The server is storing and processing the files.
+            </p>
+          </template>
+
+          <!-- NO FILES, JUST SAVING DATA -->
+          <div
+            v-else
+            class="text-center text-sm text-gray-700"
           >
-            UPDATE
+            <span class="font-medium">
+              Saving renewal data...
+            </span>
+          </div>
+        </div>
+
+
+        <!-- BUTTONS -->
+        <div class="flex items-center justify-center gap-3">
+
+          <button
+            v-if="!isReadOnly"
+            type="button"
+            :disabled="isUpdating"
+            @click="update"
+            class="
+              text-white
+              hover:text-gray-950
+              bg-green-800
+              hover:bg-green-100
+              w-40 h-10
+              rounded-md
+              transition-all duration-300
+              disabled:cursor-not-allowed
+              disabled:bg-gray-400
+              disabled:text-white
+              disabled:hover:scale-100
+            "
+          >
+            {{ isUpdating ? 'UPDATING...' : 'UPDATE' }}
           </button>
 
           <button
-            class="text-white hover:text-gray-950 bg-green-800 hover:bg-green-100 w-36 h-10 rounded-md ml-2 hover:scale-105 transition-all duration-300"
+            type="button"
+            :disabled="isUpdating"
+            class="
+              text-white
+              hover:text-gray-950
+              bg-green-800
+              hover:bg-green-100
+              w-36 h-10
+              rounded-md
+              transition-all duration-300
+              disabled:cursor-not-allowed
+              disabled:bg-gray-400
+            "
             @click="toggleModal"
           >
             {{ isVisible ? 'Close' : 'View' }}
           </button>
+
         </div>
 
+        <!-- EXISTING VIEW MODAL -->
         <div
           v-if="isVisible"
           class="fixed top-0 left-0 w-full h-full flex justify-center items-center"
           style="background: rgba(0, 0, 0, 0.5); z-index: 1000;"
           @click.self="toggleModal"
         >
-          <div class="bg-white rounded-lg w-4/5 relative" style="max-width: 640px;">
+          <div
+            class="bg-white rounded-lg w-4/5 relative"
+            style="max-width: 640px;"
+          >
             <faxx
+              :detail_id="String(details.id || $route.params.detail_id)"
               :details="details"
               :requirements="requirements"
               :chronology="chronology"
@@ -584,7 +705,9 @@
             />
           </div>
         </div>
+
       </div>
+
     </div>
   </div>
 </template>
@@ -608,6 +731,30 @@ export default {
   props: {
     detail_id: String,
   },
+
+  computed: {
+    isReadOnly() {
+      const role = (this.userRole || '').toLowerCase().trim()
+
+      const ownSection = (localStorage.getItem('section') || role).toLowerCase()
+      const allowedSections = JSON.parse(localStorage.getItem('allowed_sections') || '[]')
+
+      const pageSection = 'mtes' // change per page
+
+      const isViewer = role === 'asviewer'
+      const isCrossViewer = allowedSections.includes(pageSection) && ownSection !== pageSection
+
+      return isViewer || isCrossViewer
+    },
+
+      hasPendingUploads() {
+    return this.requirements.some(req => {
+      return (req.uploads || []).some(upload => {
+        return !upload.existing && upload.file instanceof File
+      })
+    })
+  }
+  },
   data() {
     return {
       userRole: localStorage.getItem('userRole'),
@@ -618,7 +765,11 @@ export default {
       details: {},
       showModal: false,
       tenement_number: '',
+
       isLoading: false,
+      isUpdating: false,
+      uploadProgress: 0,
+
       id: null,
       overallStatus: '',
       isVisible: false,
@@ -789,15 +940,38 @@ export default {
       this.chronology.push(this.createEmptyChronology(this.chronology.length + 1))
     },
 
-    removeChronology(index) {
-      this.chronology.splice(index, 1)
+    async removeChronology(index) {
+      const row = this.chronology[index];
 
-      this.chronology.forEach((row, i) => {
-        row.sort_order = i + 1
-      })
+      // ✅ SHOW MESSAGE BEFORE DELETE
+      const confirmed = confirm('Are you sure you want to delete this chronology entry?');
 
-      if (!this.chronology.length) {
-        this.chronology.push(this.createEmptyChronology(1))
+      if (!confirmed) return;
+
+      try {
+        // ✅ DELETE FROM DATABASE IF EXISTS
+        if (row.id) {
+          await axios.delete(`${API_BASE_URL}/api/renewal-chronology/${row.id}`);
+        }
+
+        // Remove from UI
+        this.chronology.splice(index, 1);
+
+        // Reorder
+        this.chronology.forEach((r, i) => {
+          r.sort_order = i + 1;
+        });
+
+        // Keep at least 1 row
+        if (this.chronology.length === 0) {
+          this.chronology.push(this.createEmptyChronology(1));
+        }
+
+        alert('Chronology deleted successfully');
+
+      } catch (error) {
+        console.error(error);
+        alert('Failed to delete chronology');
       }
     },
 
@@ -1129,15 +1303,73 @@ export default {
     },
 
     async update() {
-      try {
-        const detailId = this.$route.params.detail_id
+      // Prevent double click / repeated requests
+      if (this.isUpdating) {
+        return
+      }
 
+      const detailId = this.$route.params.detail_id
+
+      // Validate requirement text
+      const invalidRequirement = this.requirements.find(req => {
+        if (req.type === 'note') return false
+
+        const hasRequirementText =
+          req.requirement_text &&
+          req.requirement_text.trim() !== ''
+
+        const hasRemarks =
+          req.remarks &&
+          req.remarks.trim() !== ''
+
+        const hasRecommendation =
+          req.recommendation &&
+          req.recommendation.trim() !== ''
+
+        const hasUploads =
+          req.uploads &&
+          req.uploads.length > 0
+
+        return (
+          !hasRequirementText &&
+          (hasRemarks || hasRecommendation || hasUploads)
+        )
+      })
+
+      if (invalidRequirement) {
+        alert(
+          'Please put a valid requirement before adding file, remarks, or recommendation.'
+        )
+        return
+      }
+
+      // Lock update immediately
+      this.isUpdating = true
+      this.uploadProgress = 0
+
+      try {
+
+        // IMPORTANT — this must remain
         const formData = new FormData()
 
-        console.log('1. Updating mtsrstatus...');
-        await axios.post(`${API_BASE_URL}/api/update_renewal_mtsrstatus/${detailId}`, {
-          overallstatus: this.overallStatus
-        });
+        // Save overall status only if not empty
+        if (
+          this.overallStatus &&
+          this.overallStatus.trim() !== ''
+        ) {
+          await axios.post(
+            `${API_BASE_URL}/api/update_renewal_mtsrstatus/${detailId}`,
+            {
+              overallstatus: this.overallStatus
+            }
+          )
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | REQUIREMENTS
+        |--------------------------------------------------------------------------
+        */
 
         formData.append(
           'requirements',
@@ -1147,57 +1379,165 @@ export default {
               requirement_no: index + 1,
               requirement_text: req.requirement_text || '',
               type: req.type || 'requirement',
-              remarks: req.type === 'note' ? '' : (req.remarks || ''),
-              recommendation: req.type === 'note' ? '' : (req.recommendation || '')
+              remarks:
+                req.type === 'note'
+                  ? ''
+                  : (req.remarks || ''),
+              recommendation:
+                req.type === 'note'
+                  ? ''
+                  : (req.recommendation || '')
             }))
           )
         )
 
+        /*
+        |--------------------------------------------------------------------------
+        | FILES
+        |--------------------------------------------------------------------------
+        */
+
         this.requirements.forEach((req, i) => {
           req.uploads.forEach(file => {
-            if (!file.existing && file.file instanceof File) {
-              formData.append(`uploads[${i}][]`, file.file)
-              formData.append(`uploads_meta[${i}][]`, file.file_type)
+            if (
+              !file.existing &&
+              file.file instanceof File
+            ) {
+              formData.append(
+                `uploads[${i}][]`,
+                file.file
+              )
+
+              formData.append(
+                `uploads_meta[${i}][]`,
+                file.file_type
+              )
             }
           })
         })
 
+        /*
+        |--------------------------------------------------------------------------
+        | UPDATE REQUIREMENTS + UPLOAD
+        |--------------------------------------------------------------------------
+        */
+
         await axios.post(
           `${API_BASE_URL}/api/update_renewal_requirements/${detailId}`,
           formData,
-          { headers: { 'Content-Type': 'multipart/form-data' } }
-        )
-
-        await axios.post(
-          `${API_BASE_URL}/api/update_renewal_chronologies/${detailId}`,
           {
-            chronology: this.chronology.map((row, index) => ({
-              id: row.id,
-              chronology_date: row.chronology_date || null,
-              chronology_remarks: row.chronology_remarks || null,
-              sort_order: index + 1
-            }))
+            onUploadProgress: (progressEvent) => {
+              if (
+                !progressEvent.total ||
+                progressEvent.total <= 0
+              ) {
+                return
+              }
+
+              this.uploadProgress = Math.min(
+                100,
+                Math.round(
+                  (progressEvent.loaded * 100) /
+                  progressEvent.total
+                )
+              )
+            }
           }
         )
 
+        /*
+        |--------------------------------------------------------------------------
+        | CHRONOLOGY
+        |--------------------------------------------------------------------------
+        */
+
+        const validChronology = this.chronology
+          .filter(
+            row =>
+              row.id ||
+              row.chronology_date ||
+              row.chronology_remarks
+          )
+          .map((row, index) => ({
+            id: row.id || null,
+            chronology_date:
+              row.chronology_date || '',
+            chronology_remarks:
+              row.chronology_remarks || '',
+            sort_order: index + 1
+          }))
+
+        if (validChronology.length > 0) {
+          await axios.post(
+            `${API_BASE_URL}/api/update_renewal_chronologies/${detailId}`,
+            {
+              chronology: validChronology
+            }
+          )
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | SIGNATURES
+        |--------------------------------------------------------------------------
+        */
+
         const signatures = [
-          ...this.preparedBy.map(p => ({ ...p, signature_type: 'prepared' })),
-          ...this.receivedBy.map(p => ({ ...p, signature_type: 'received' })),
-          ...this.receivedNotedBy.map(p => ({ ...p, signature_type: 'received_noted' }))
-        ].filter(row => row.name || row.designation || row.id)
+          ...this.preparedBy.map(p => ({
+            ...p,
+            signature_type: 'prepared'
+          })),
+
+          ...this.receivedBy.map(p => ({
+            ...p,
+            signature_type: 'received'
+          })),
+
+          ...this.receivedNotedBy.map(p => ({
+            ...p,
+            signature_type: 'received_noted'
+          }))
+        ].filter(
+          row =>
+            row.name ||
+            row.designation ||
+            row.id
+        )
 
         await axios.post(
           `${API_BASE_URL}/api/update_renewal_signatures/${detailId}`,
-          { signatures }
+          {
+            signatures
+          }
         )
 
         alert('Update successful')
+
         await this.getDetails()
+
       } catch (error) {
 
-      console.error(error)
-      console.log(error.response?.data)
-      alert(error.response?.data?.error || error.response?.data?.message || 'Update failed')
+        console.error(
+          'Renewal update failed:',
+          error
+        )
+
+        console.log(
+          error.response?.data
+        )
+
+        alert(
+          error.response?.data?.error ||
+          error.response?.data?.message ||
+          error.message ||
+          'Update failed'
+        )
+
+      } finally {
+
+        this.isUpdating = false
+        this.uploadProgress = 0
+
       }
     }
   },

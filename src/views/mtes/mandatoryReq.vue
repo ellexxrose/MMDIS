@@ -18,7 +18,7 @@
   APPLICATION DETAILS
   <span
     class="px-2 text-xs text-blue-600 cursor-pointer"
-    v-if="userRole !== 'mmd'"
+    v-if="!isViewer && userRole !== 'mmd'&& !isCrossSectionViewer" 
     @click="showEditModal"
   >
     edit
@@ -34,12 +34,7 @@
     </tr>
 
     <tr class="border border-gray-300">
-      <td class="border border-gray-300 p-3 text-sm font-medium">
-      Tenement Number
-      
-      </td>
-
-
+      <td class="border border-gray-300 p-3 text-sm font-medium">Tenement Number</td>
       <td class="border border-gray-300 p-3 text-sm">{{ details.tenement_number || '' }}</td>
       <td class="border border-gray-300 p-3 text-sm font-medium">Email Address</td>
       <td class="border border-gray-300 p-3 text-sm">{{ details.email }}</td>
@@ -51,6 +46,19 @@
       </td>
       <td class="border border-gray-300 p-3 text-sm font-medium">Authorized Representative</td>
       <td class="border border-gray-300 p-3 text-sm">{{ details.authorized_rep }}</td>
+    </tr>
+
+    <tr class="border border-gray-300">
+      <td class="border border-gray-300 p-3 text-sm font-medium">
+        Total Area (HA)
+      </td>
+
+      <td class="border border-gray-300 p-3 text-sm font-semibold">
+        {{ calculateTotalArea(details) }}
+      </td>
+
+      <td class="border border-gray-300 p-3 text-sm font-medium"></td>
+      <td class="border border-gray-300 p-3 text-sm"></td>
     </tr>
     <tr class="border border-gray-300">
       <td class="border border-gray-300 p-3 text-sm font-medium">Commodity</td>
@@ -65,17 +73,21 @@
       <td class="border border-gray-300 p-3 text-sm">{{ details.contact_no }}</td>
     </tr>
     <tr class="border border-gray-300">
-      <td class="border border-gray-300 p-3 text-sm font-medium">Others</td>
-      <td class="border border-gray-300 p-3 text-sm">
-        <span v-if="details.others && details.others !== 'null'">
-          {{ details.others }}
-        </span>
+      <td class="border border-gray-300 p-3 text-sm font-medium align-top" style="width: 210px;">
+        Others
       </td>
-      <td class="border border-gray-300 p-3 text-sm font-medium">Others</td>
-      <td class="border border-gray-300 p-3 text-sm">
-        <span v-if="details.oth_rs && details.oth_rs !== 'null'">
-          {{ details.oth_rs }}
-        </span>
+      <td colspan="3" class="border border-gray-300 p-3 text-sm align-top">
+        <div
+          v-if="details.others && details.others !== 'null'"
+          class="whitespace-pre-line leading-relaxed w-full"
+          style="
+            text-align: justify;
+            overflow-wrap: anywhere;
+            word-break: normal;
+          "
+        >
+          {{ details.others }}
+        </div>
       </td>
     </tr>
   </tbody>
@@ -157,11 +169,16 @@
           </div>
 
           <div>
-            <label class="mb-1 block text-left text-sm font-medium text-gray-700">Area Hectares</label>
+            <label class="mb-1 block text-left text-sm font-medium text-gray-700">
+              Total Area (HA)
+            </label>
+
             <input
-              v-model="editDetails.area_hectares"
-              type="text"
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+              :value="calculateTotalArea(editDetails)"
+              type="number"
+              step="any"
+              readonly
+              class="w-full cursor-not-allowed rounded-lg border border-gray-300 bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-700"
             />
           </div>
         </div>
@@ -211,22 +228,20 @@
           </div>
 
           <div class="md:col-span-2">
-            <label class="mb-1 block text-left text-sm font-medium text-gray-700">Others</label>
-            <input
+            <label class="mb-1 block text-left text-sm font-medium text-gray-700">
+              Others
+            </label>
+
+            <textarea
               v-model="editDetails.others"
-              type="text"
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-            />
+              rows="6"
+              placeholder="Enter additional information..."
+              class="w-full min-h-[140px] resize-y rounded-lg border border-gray-300 px-3 py-2 text-sm leading-relaxed focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+              style="text-align: justify;"
+            ></textarea>
           </div>
 
-          <div class="md:col-span-2">
-            <label class="mb-1 block text-left text-sm font-medium text-gray-700">Other RS</label>
-            <input
-              v-model="editDetails.oth_rs"
-              type="text"
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-            />
-          </div>
+
         </div>
       </section>
 
@@ -334,7 +349,17 @@
       <td class="border p-3 text-center w-1/2">Remarks</td>
       <td class="border p-3 text-center w-1/4">Action</td>
     </tr>
-    <tr v-for="(entry, index) in chronology" :key="entry.id || index" class="border border-gray-300">
+      <tr
+        v-for="(entry, index) in chronology"
+        :key="`${entry.id || 'new'}-${index}`"
+        class="border border-gray-300"
+        @dragover.prevent
+        @drop.prevent="dropChronology(index)"
+        :class="{
+          'opacity-50 bg-green-50':
+            draggedChronologyIndex === index
+        }"
+      >
       <td class="border border-gray-300 p-3 py-2 text-sm font-medium">
         <input 
           type="date"
@@ -345,24 +370,85 @@
       <td class="border border-gray-300 p-3 py-2 text-sm font-medium">
         <textarea class="h-[25px] w-full border px-2" v-model="entry.remarks"></textarea>
       </td>
-      <td class="border border-gray-300 p-3 py-2 text-sm font-medium text-center">
-        <button v-if="userRole !== 'mmd'" 
-        @click="removeChronologyRow(index)"
-        class="bg-red-500 text-white px-2 py-1 rounded">
-        Remove
-      </button>
+
+      <td class="border border-gray-300 p-3 py-2 text-sm text-center">
+        <div
+          v-if="
+            !isViewer &&
+            userRole !== 'mmd' &&
+            !isCrossSectionViewer
+          "
+          class="flex justify-center gap-2"
+        >
+          <span
+            draggable="true"
+            title="Drag to reorder"
+            class="drag-handle"
+            @dragstart.stop="startChronologyDrag(index, $event)"
+            @dragend="endChronologyDrag"
+          >
+            ☰
+          </span>
+
+          <button
+            type="button"
+            title="Remove chronology"
+            aria-label="Remove chronology"
+            @click.stop.prevent="removeChronologyRow(index)"
+            class="flex h-7 w-7 items-center justify-center rounded bg-red-500 text-base font-bold text-white hover:bg-red-600"
+          >
+            ×
+          </button>
+        </div>
       </td>
+
     </tr>
     <tr>
       <td colspan="3" class="border border-gray-300 p-3 text-center">
-        <button v-if="userRole !== 'mmd'" @click="addChronologyRow" class="bg-blue-500 text-white px-4 py-2 rounded">Add Another Row</button>
+        <button v-if="!isViewer && userRole !== 'mmd' && !isCrossSectionViewer" @click="addChronologyRow" class="bg-blue-500 text-white px-4 py-2 rounded">Add Another Row</button>
       </td>
     </tr>
   </tbody>
 </table>
 
 <!-- MANDATORY REQUIREMENTS SECTION -->
-<p class="text-left text-xl font-semibold p-5">MANDATORY REQUIREMENTS</p>
+<div class="flex items-center justify-between p-5">
+  <div class="text-left">
+    <p class="text-xl font-semibold">
+      MANDATORY REQUIREMENTS
+    </p>
+
+    <p
+      v-if="applicationType"
+      class="mt-1 text-xs text-gray-500"
+    >
+      Template type:
+      {{ applicationType.toUpperCase() }}
+    </p>
+  </div>
+
+  <div
+    v-if="
+      !isViewer &&
+      userRole !== 'mmd' &&
+      !isCrossSectionViewer
+    "
+    class="flex gap-2"
+  >
+    <button
+      type="button"
+      @click="loadRequirementTemplate(true)"
+      class="
+        rounded bg-blue-600 px-4 py-2
+        text-sm text-white hover:bg-blue-700
+      "
+    >
+      Load Saved Template
+    </button>
+
+
+  </div>
+</div>
 
 
 <table class="w-full text-left border-collapse border border-gray-300">
@@ -376,53 +462,175 @@
     </tr>
   </thead>
 
-  <tbody>
-    <tr v-for="(req, index) in requirements" :key="req.id || index">
-
-      <td class="border border-gray-300 text-sm font-normal p-3 align-top" style="width: 750px;">
-        <div class="flex justify-between items-start gap-2">
-          <div class="w-full">
-            <label class="font-semibold">
-              {{ index + 1 }}.
-              <span v-if="index < 5" class="text-gray-500 text-xs">(Default)</span>
-            </label>
-            <textarea
+ <tbody>
+  <template
+    v-for="(req, index) in requirements"
+    :key="`${req.id || 'new'}-${index}`"
+  >
+    <!-- SECTION HEADER ROW -->
+      <tr
+        v-if="req.row_type === 'header'"
+        class="bg-gray-200"
+        @dragover.prevent
+        @drop.prevent="dropRequirement(index)"
+        :class="{
+          'opacity-50': draggedRequirementIndex === index
+        }"
+      >
+      <td
+        colspan="3"
+        class="border border-gray-400 px-4 py-3"
+      >
+        <div class="flex items-center gap-3">
+          <input
             v-model="req.requirement_text"
-            :readonly="userRole === 'mmd' || index < 5"
-            class="w-full border p-2 mt-2"
-            rows="6"
-          ></textarea>
-          </div>
+            type="text"
+            :readonly="
+              userRole === 'mmd' ||
+              isViewer ||
+              isCrossSectionViewer
+            "
+            class="
+              flex-1 border-0 bg-transparent
+              font-bold uppercase outline-none
+            "
+          />
+
+        <div
+          v-if="!isViewer && userRole !== 'mmd' && !isCrossSectionViewer"
+          class="flex shrink-0 gap-1"
+        >
+          <span
+            draggable="true"
+            title="Drag to reorder"
+            class="drag-handle"
+            @dragstart.stop="startRequirementDrag(index, $event)"
+            @dragend="endRequirementDrag"
+          >
+            ☰
+          </span>
 
           <button
-            v-if="userRole !== 'mmd' && index >= 5"
-            @click="removeRequirement(index)"
-            class="bg-red-500 text-white px-2 py-1 rounded text-xs"
+            type="button"
+            title="Remove requirement"
+            aria-label="Remove requirement"
+            @click.stop.prevent="removeRequirement(index)"
+            class="flex h-7 w-7 items-center justify-center rounded bg-red-500 text-base font-bold text-white hover:bg-red-600"
           >
-            Remove
+            ×
           </button>
-          
+        </div>
+        </div>
+      </td>
+    </tr>
+
+    <!-- NORMAL REQUIREMENT ROW -->
+    <tr
+      v-else
+      @dragover.prevent
+      @drop.prevent="dropRequirement(index)"
+      :class="{
+        'opacity-50 bg-green-50':
+          draggedRequirementIndex === index
+      }"
+    >
+      <!-- REQUIREMENT TEXT -->
+      <td
+        class="border border-gray-300 p-3 align-top text-sm font-normal"
+        style="width: 750px;"
+      >
+        <div class="flex items-start justify-between gap-2">
+          <div class="w-full">
+            <label class="font-semibold">
+              {{ getRequirementDisplayNumber(index) }}.
+            </label>
+
+            <textarea
+              v-model="req.requirement_text"
+              :readonly="
+                userRole === 'mmd' ||
+                isViewer ||
+                isCrossSectionViewer
+              "
+              class="mt-2 w-full whitespace-pre-wrap border p-2"
+              rows="6"
+            ></textarea>
+          </div>
+
+          <div
+            v-if="!isViewer && userRole !== 'mmd' && !isCrossSectionViewer"
+            class="flex shrink-0 gap-1"
+          >
+            <span
+              draggable="true"
+              title="Drag to reorder"
+              class="drag-handle"
+              @dragstart.stop="startRequirementDrag(index, $event)"
+              @dragend="endRequirementDrag"
+            >
+              ☰
+            </span>
+
+            <button
+              type="button"
+              title="Remove requirement"
+              aria-label="Remove requirement"
+              @click.stop.prevent="removeRequirement(index)"
+              class="flex h-7 w-7 items-center justify-center rounded bg-red-500 text-base font-bold text-white hover:bg-red-600"
+            >
+              ×
+            </button>
+          </div>
         </div>
       </td>
 
-      <td class="p-2 text-sm border border-gray-300 align-top">
-        <div v-if="userRole !== 'mmd'" class="mb-4">
-          <label class="text-sm text-gray-500">Files to upload:</label>
+      <!-- UPLOADS -->
+      <td
+        class="border border-gray-300 p-2 align-top text-sm"
+      >
+        <div
+          v-if="
+            !isViewer &&
+            userRole !== 'mmd' &&
+            !isCrossSectionViewer
+          "
+          class="mb-4"
+        >
+          <label class="text-sm text-gray-500">
+            Files to upload:
+          </label>
+
           <input
             type="file"
             multiple
             accept=".pdf,.doc,.docx"
-            @change="handleRequirementUpload(index, 'document', $event)"
-            class="hover:bg-amber-100 flex h-10 rounded-md border bg-white px-3 py-2 text-sm text-gray-400 cursor-pointer w-full"
+            @change="
+              handleRequirementUpload(
+                index,
+                'document',
+                $event
+              )
+            "
+            class="
+              flex h-10 w-full cursor-pointer rounded-md
+              border bg-white px-3 py-2 text-sm text-gray-400
+              hover:bg-amber-100
+            "
           />
         </div>
 
         <div class="mb-4">
-          <label class="text-sm text-gray-500">Requirements Uploaded:</label>
+          <label class="text-sm text-gray-500">
+            Requirements Uploaded:
+          </label>
+
           <div
-            v-for="file in getRequirementUploads(req, 'document')"
+            v-for="file in getRequirementUploads(
+              req,
+              'document'
+            )"
             :key="file.id || file.file_name"
-            class="flex items-center justify-between mt-1"
+            class="mt-1 flex items-center justify-between"
           >
             <a
               :href="getStoredFileUrl(file.file_path)"
@@ -433,32 +641,63 @@
             </a>
 
             <button
-              v-if="userRole !== 'mmd'"
+              v-if="
+                !isViewer &&
+                userRole !== 'mmd' &&
+                !isCrossSectionViewer
+              "
+              type="button"
               @click="deleteRequirementUpload(req, file)"
-              class="text-red-500 text-xs ml-2"
+              class="ml-2 text-xs text-red-500"
             >
               ✕
             </button>
           </div>
         </div>
 
-        <div v-if="userRole !== 'mmd'" class="mb-4">
-          <label class="text-sm text-gray-500">Images to upload:</label>
+        <div
+          v-if="
+            !isViewer &&
+            userRole !== 'mmd' &&
+            !isCrossSectionViewer
+          "
+          class="mb-4"
+        >
+          <label class="text-sm text-gray-500">
+            Images to upload:
+          </label>
+
           <input
             type="file"
             multiple
             accept="image/*"
-            @change="handleRequirementUpload(index, 'image', $event)"
-            class="hover:bg-amber-100 flex h-10 rounded-md border bg-white px-3 py-2 text-sm text-gray-400 cursor-pointer w-full"
+            @change="
+              handleRequirementUpload(
+                index,
+                'image',
+                $event
+              )
+            "
+            class="
+              flex h-10 w-full cursor-pointer rounded-md
+              border bg-white px-3 py-2 text-sm text-gray-400
+              hover:bg-amber-100
+            "
           />
         </div>
 
         <div>
-          <label class="text-sm text-gray-500">Attachments:</label>
+          <label class="text-sm text-gray-500">
+            Attachments:
+          </label>
+
           <div
-            v-for="file in getRequirementUploads(req, 'image')"
+            v-for="file in getRequirementUploads(
+              req,
+              'image'
+            )"
             :key="file.id || file.file_name"
-            class="flex items-center justify-between mt-1"
+            class="mt-1 flex items-center justify-between"
           >
             <a
               :href="getStoredFileUrl(file.file_path)"
@@ -469,9 +708,14 @@
             </a>
 
             <button
-              v-if="userRole !== 'mmd'"
+              v-if="
+                !isViewer &&
+                userRole !== 'mmd' &&
+                !isCrossSectionViewer
+              "
+              type="button"
               @click="deleteRequirementUpload(req, file)"
-              class="text-red-500 text-xs ml-2"
+              class="ml-2 text-xs text-red-500"
             >
               ✕
             </button>
@@ -479,35 +723,75 @@
         </div>
       </td>
 
-      <td class="border border-gray-300 text-sm p-3 align-top">
+      <!-- REMARKS -->
+      <td
+        class="border border-gray-300 p-3 align-top text-sm"
+      >
         <div class="flex flex-col items-start">
           <label>Remarks/Status:</label>
+
           <textarea
-            class="h-[120px] w-full border px-2 mb-3"
             v-model="req.remarks"
-            :readonly="userRole === 'mmd'"
+            class="mb-3 h-[120px] w-full border px-2"
+            :readonly="
+              userRole === 'mmd' ||
+              isViewer ||
+              isCrossSectionViewer
+            "
           ></textarea>
 
-          <label>Recommendations/Lacking Submission:</label>
+          <label>
+            Recommendations/Lacking Submission:
+          </label>
+
           <textarea
-            class="h-[120px] w-full border p-2 text-red-600"
             v-model="req.recommendation"
-            :readonly="userRole === 'mmd'"
+            class="h-[120px] w-full border p-2 text-red-600"
+            :readonly="
+              userRole === 'mmd' ||
+              isViewer ||
+              isCrossSectionViewer
+            "
           ></textarea>
         </div>
       </td>
     </tr>
-    <tr v-if="userRole !== 'mmd'">
-    <td colspan="3" class="border border-gray-300 p-3 text-center">
-      <button
-        @click="addRequirement"
-        class="bg-blue-500 text-white px-4 py-2 rounded"
-      >
-        Add Requirement
-      </button>
+  </template>
+
+  <!-- ADD BUTTONS: OUTSIDE THE V-FOR -->
+  <tr
+    v-if="
+      !isViewer &&
+      userRole !== 'mmd' &&
+      !isCrossSectionViewer
+    "
+  >
+    <td
+      colspan="3"
+      class="border border-gray-300 p-3 text-center"
+    >
+      <div class="flex justify-center gap-3">
+        <button
+          type="button"
+          @click="addRequirement"
+          class="rounded bg-blue-500 px-4 py-2 text-white"
+        >
+          Add Requirement
+        </button>
+
+        <button
+          type="button"
+          @click="addSectionHeader"
+          class="rounded bg-gray-700 px-4 py-2 text-white"
+        >
+          Add Section Header
+        </button>
+
+
+      </div>
     </td>
   </tr>
-  </tbody>
+</tbody>
 </table>
 
     <!-- Summary of Lacking Requirements -->
@@ -519,25 +803,57 @@
           <th class="p-2 border text-base">Remarks or Status | Recommendation or Lacking Submission</th>
         </tr>
       </thead>
-      <tbody>
-        <tr v-for="(req, index) in requirements" :key="'summary-' + (req.id || index)">
-          <td class="border text-xs px-2 align-top">
-            <b>{{ index + 1 }}.</b> {{ req.requirement_text }}
-          </td>
-          <td class="text-left text-xs w-full border px-2 align-top">
-            <label>Recommendation or Lacking Submission:</label>
-            <div class="text-red-600">
-              {{ req.recommendation }}
-            </div>
-          </td>
-        </tr>
-      </tbody>
+<tbody>
+  <template
+    v-for="(req, index) in requirements"
+    :key="'summary-' + (req.id || index)"
+  >
+    <!-- SUMMARY HEADER -->
+    <tr
+      v-if="req.row_type === 'header'"
+      class="bg-gray-200"
+    >
+      <td
+        colspan="2"
+        class="
+          border px-3 py-2
+          text-left font-bold uppercase
+        "
+      >
+        {{ req.requirement_text }}
+      </td>
+    </tr>
+
+    <!-- SUMMARY REQUIREMENT -->
+    <tr v-else>
+      <td class="border px-2 align-top text-xs">
+        <b>
+          {{ getRequirementDisplayNumber(index) }}.
+        </b>
+
+        {{ req.requirement_text }}
+      </td>
+
+      <td
+        class="w-full border px-2 text-left align-top text-xs"
+      >
+        <label>
+          Recommendation or Lacking Submission:
+        </label>
+
+        <div class="text-red-600">
+          {{ req.recommendation }}
+        </div>
+      </td>
+    </tr>
+  </template>
+</tbody>
     </table>
 
 <!-- Status of Application -->
 <p class="text-left text-xl font-semibold p-5 flex items-center">
   STATUS OF THE APPLICATION
-  <span class="px-2 text-xs text-blue-600 cursor-pointer" v-if="userRole !== 'mmd'" @click="openEditModal">edit</span>
+  <span class="px-2 text-xs text-blue-600 cursor-pointer" v-if="!isViewer && userRole !== 'mmd' && !isCrossSectionViewer" @click="openEditModal">edit</span>
 </p>
 <table class="w-full border-collapse">
   <tbody>
@@ -549,7 +865,7 @@
       <td class="text-left text-base p-2 border w-2/4">Stage of Processing: </td>
       <td class="text-left text-base p-2 border w-2/4">{{ details.stage_of_processing }}</td>
     </tr>
-    <tr v-if="details.status === 'Issued'">
+    <tr v-if="['Issued', 'Expired'].includes(details.status)">
       <td class="text-left text-base p-2 border w-2/4">Expiration Date: </td>
       <td class="text-left text-base p-2 border w-2/4">{{ details.expiration_date }}</td>
     </tr>
@@ -577,6 +893,7 @@
           <option value="" disabled selected class="text-center text-gray-100"></option>
           <option value="On-going Process">On-going Process</option>
           <option value="Issued">Issued</option>
+          <option value="Expired">Expired</option>
           <option value="Denied">Denied</option>
           <option value="With Order of Finality">With Order of Finality</option>
           <option value="Endorsed to MGB CO for Clearance">Endorsed to MGB CO for Clearance</option>
@@ -611,12 +928,22 @@
 
       <!-- Expiration date input, enabled when "Issued" is selected -->
       <div class="flex justify-between p-2 mt-4">
-        <p class="mr-5">Expiration Date:</p>
+        <p class="mr-5">
+          Expiration Date:
+          <span
+            v-if="['Issued', 'Expired'].includes(selectedCategory)"
+            class="text-red-500"
+          >
+            *
+          </span>
+        </p>
+
         <input
           v-model="expiration_date"
           type="date"
-          :disabled="selectedCategory !== 'Issued'"
-          class="w-72 pl-1 pr-1 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 disabled:bg-gray-200 disabled:cursor-not-allowed"
+          :disabled="!['Issued', 'Expired'].includes(selectedCategory)"
+          class="w-72 pl-1 pr-1 bg-orange-100 rounded-md border-gray-300 shadow-sm
+                disabled:bg-gray-200 disabled:cursor-not-allowed"
         />
       </div>
 
@@ -672,7 +999,7 @@
                 placeholder="Designation"
                 class="border p-2 w-48"
               />
-              <button v-if="userRole !== 'mmd'" 
+              <button v-if="!isViewer && userRole !== 'mmd' && !isCrossSectionViewer"
                 @click="removeSignature('preparedBy', index)"
                 class="bg-red-500 text-white px-2 py-1 rounded text-sm hover:bg-red-600"
                 title="Remove signature"
@@ -682,7 +1009,7 @@
             </div>
 
             <button
-              v-if="userRole !== 'mmd'"
+              v-if="!isViewer && userRole !== 'mmd' && !isCrossSectionViewer"
               @click="preparedBy.push({ id: null, name: '', designation: '' })"
               class="bg-blue-500 text-white px-3 py-1 rounded text-sm mt-2"
             >
@@ -711,7 +1038,7 @@
                 placeholder="Designation"
                 class="border p-2 w-48"
               />
-              <button v-if="userRole !== 'mmd'" 
+              <button v-if="!isViewer && userRole !== 'mmd' && !isCrossSectionViewer"
                 @click="removeSignature('receivedBy', index)"
                 class="bg-red-500 text-white px-2 py-1 rounded text-sm hover:bg-red-600"
                 title="Remove signature"
@@ -721,7 +1048,7 @@
             </div>
 
             <button
-              v-if="userRole !== 'mmd'"
+              v-if="!isViewer && userRole !== 'mmd' && !isCrossSectionViewer"
               @click="receivedBy.push({ id: null, name: '', designation: '' })"
               class="bg-blue-500 text-white px-3 py-1 rounded text-sm mt-2"
             >
@@ -750,7 +1077,7 @@
                 placeholder="Designation"
                 class="border p-2 w-48"
               />
-              <button v-if="userRole !== 'mmd'" 
+              <button v-if="!isViewer && userRole !== 'mmd' && !isCrossSectionViewer"
                 @click="removeSignature('receivedNotedBy', index)"
                 class="bg-red-500 text-white px-2 py-1 rounded text-sm hover:bg-red-600"
                 title="Remove signature"
@@ -760,7 +1087,7 @@
             </div>
 
             <button
-              v-if="userRole !== 'mmd'"
+              v-if="!isViewer && userRole !== 'mmd'&& !isCrossSectionViewer"
               @click="receivedNotedBy.push({ id: null, name: '', designation: '' })"
               class="bg-blue-500 text-white px-3 py-1 rounded text-sm mt-2"
             >
@@ -771,34 +1098,142 @@
 
 </div>
 
-    <div class="flex flex-col justify-center m-4">
-      <div>
-        <button
-          v-if="userRole !== 'mmd'"
-          class=" text-white hover:text-gray-950 bg-green-800 hover:bg-green-100 w-36 h-10 rounded-md ml-2 hover:scale-105 transition-all duration-300"
-          @click="update">
-          UPDATE
-        </button>
-        <button
-        
-          class=" text-white hover:text-gray-950 bg-green-800 hover:bg-green-100 w-36 h-10 rounded-md ml-2 hover:scale-105 transition-all duration-300"
-          @click="toggleModal">
-          {{ isVisible ? 'Close' : 'View' }}
-        </button>
-        <button
-        v-if="details.status === 'Issued'"
-        class="text-white hover:text-gray-950 bg-green-800 hover:bg-green-100 w-36 h-10 rounded-md ml-2 hover:scale-105 transition-all duration-300"
-        @click="navigateToRenewal(details.id)">
-        Renewal
-      </button>
-      </div>
+    <div class="m-4 flex flex-col items-center justify-center">
 
-      <!-- Modal Overlay -->
-      <div v-if="isVisible" class="fixed top-0 left-0 w-full h-full flex justify-center items-center" style="background: rgba(0, 0, 0, 0.5); z-index: 1000;" @click.self="toggleModal">
-        <div class="bg-white rounded-lg w-4/5 relative" style="max-width: 640px;">
-          <faxx/>
+      <!-- PROGRESS SECTION ABOVE BUTTONS -->
+      <div
+        v-if="isUpdating"
+        class="mb-4 w-full max-w-md"
+      >
+        <!-- WITH FILE UPLOAD -->
+        <template v-if="hasPendingUploads">
+          <div class="mb-1 flex justify-between text-sm">
+            <span>
+              {{
+                uploadProgress < 100
+                  ? 'Uploading files...'
+                  : 'Processing and saving...'
+              }}
+            </span>
+
+            <span>{{ uploadProgress }}%</span>
+          </div>
+
+          <div
+            class="
+              h-3 w-full overflow-hidden
+              rounded-full bg-gray-200
+            "
+          >
+            <div
+              class="
+                h-full rounded-full bg-blue-600
+                transition-all duration-300
+              "
+              :style="{
+                width: `${uploadProgress}%`
+              }"
+            ></div>
+          </div>
+
+          <p
+            v-if="uploadProgress === 100"
+            class="mt-2 text-center text-xs text-gray-600"
+          >
+            Upload completed. The server is storing and processing the files.
+          </p>
+        </template>
+
+        <!-- WITHOUT FILE UPLOAD -->
+        <div
+          v-else
+          class="text-center text-sm text-gray-700"
+        >
+          <span class="font-medium">
+            Saving application data...
+          </span>
         </div>
       </div>
+
+      <!-- BUTTON ROW -->
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button
+          v-if="
+            !isViewer &&
+            userRole !== 'mmd' &&
+            !isCrossSectionViewer
+          "
+          type="button"
+          :disabled="isUpdating"
+          class="
+            h-10 w-40 rounded-md
+            bg-green-800 text-white
+            transition-all duration-300
+            hover:bg-green-100 hover:text-gray-950
+            disabled:cursor-not-allowed
+            disabled:bg-gray-400
+            disabled:text-white
+          "
+          @click="update"
+        >
+          {{ isUpdating ? 'UPDATING...' : 'UPDATE' }}
+        </button>
+
+        <button
+          type="button"
+          :disabled="isUpdating"
+          class="
+            h-10 w-36 rounded-md
+            bg-green-800 text-white
+            transition-all duration-300
+            hover:bg-green-100 hover:text-gray-950
+            disabled:cursor-not-allowed
+            disabled:bg-gray-400
+          "
+          @click="toggleModal"
+        >
+          {{ isVisible ? 'Close' : 'View' }}
+        </button>
+
+        <button
+          v-if="details.status === 'Issued'"
+          type="button"
+          :disabled="isUpdating"
+          class="
+            h-10 w-36 rounded-md
+            bg-green-800 text-white
+            transition-all duration-300
+            hover:bg-green-100 hover:text-gray-950
+            disabled:cursor-not-allowed
+            disabled:bg-gray-400
+          "
+          @click="navigateToRenewal(details.id)"
+        >
+          Renewal
+        </button>
+      </div>
+
+      <!-- MODAL OVERLAY -->
+      <div
+        v-if="isVisible"
+        class="fixed left-0 top-0 flex h-full w-full items-center justify-center"
+        style="
+          background: rgba(0, 0, 0, 0.5);
+          z-index: 1000;
+        "
+        @click.self="toggleModal"
+      >
+        <div
+          class="relative w-4/5 rounded-lg bg-white"
+          style="max-width: 640px;"
+        >
+          <faxx
+            :key="factsheetRefreshKey"
+            :detail_id="detail_id"
+          />
+        </div>
+      </div>
+
     </div>
 
     
@@ -807,35 +1242,103 @@
 </div>
 </template>
 
-<script setup>
+
+<script>
 import Header from '../../components/header.vue'
 import UserBtn from '../../components/user-dbbtn.vue'
 import faxx from '../mtes/factsheet.vue'
 import { API_BASE_URL } from '../../config'
 import axios from 'axios'
 
-</script>
 
-<script>
-
-const DEFAULT_REQUIREMENTS = [
-  "Application Form (MGB Form No. 7-1) to be accompanied by eight (8) sets of the FTAA proposal and five (5) sets of the following: \n\n Filing Fee: PhP300.00/hectare but not less than PhP500,000/Application (pursuant to DENR Administrative Order No. 2013-10 dated February 21, 2013).",
-  "Location Map/ Sketch Plan (1:50,000 NAMRIA topographic map) showing coordinates/ boundaries (in tabulated form) with major environmental features/ other projects (prepared, sealed and signed by a deputized Geodetic Engineer)",
-  "Two (2)-Year Exploration Work Program (MGB Form No. 5-4), duly prepared, signed and sealed by a licensed Mining Engineer or Geologist",
-  "Proof of technical competence in the form of: \n \n 4.1 Bio-data and track records in mining operations/ environmental management \n 4.2 Sworn commitment of the technical person(s) who will undertake the implementation of the Work Programs",
-  "Affidavit of Undertaking (using MGB Form No.99-10)"
-];
 
 export default {
   name: 'typeapp',
   components: {
-   
+    Header,
+    UserBtn,
+    faxx
   },
   props: {
     detail_id: String,
   },
+  computed: {
+  hasPendingUploads() {
+    return this.requirements.some(req => {
+      return (req.uploads || []).some(
+        upload => upload.file instanceof File
+      );
+    });
+  },
+  applicationType() {
+    const value = String(this.details.application || '')
+      .trim()
+      .toLowerCase();
+
+    const aliases = {
+      ftta: 'ftta',
+      'financial or technical assistance agreement': 'ftta',
+
+      mpsa: 'mpsa',
+      'mineral production sharing agreement': 'mpsa',
+
+      ep: 'ep',
+      'exploration permit': 'ep',
+
+      isg: 'isg',
+      isag: 'isg',
+      'industrial sand and gravel permit': 'isg',
+      'industrial sand and gravel': 'isg',
+
+      mpp: 'mpp',
+      'mineral processing permit': 'mpp',
+
+      otp: 'otp',
+      'ore transport permit': 'otp',
+
+      dmb: 'dmb',
+      'declaration of minahang bayan': 'dmb',
+
+      ssmc: 'ssmc',
+      'small-scale mining contract': 'ssmc',
+
+      mpl: 'mpl',
+      "mineral processor's license": 'mpl',
+      'mineral processor’s license': 'mpl',
+
+      amtrd: 'amtrd',
+      'accreditation as mineral trader, retailer, and dealer':
+        'amtrd',
+
+      moep: 'moep',
+      'mineral ore export permit': 'moep'
+    };
+
+    return aliases[value] || value;
+  },
+
+
+    isViewer() {
+      return (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+        .trim()
+        .toLowerCase() === 'asviewer'
+    },
+    isCrossSectionViewer() {
+      const ownSection = (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+        .trim()
+        .toLowerCase()
+
+      const allowedSections = JSON.parse(localStorage.getItem('allowed_sections') || '[]')
+
+      const pageSection = 'mtes' // this FTAA table belongs to MTES
+
+      return allowedSections.includes(pageSection) && ownSection !== pageSection
+    }
+
+  },
   data() {
     return {
+      factsheetRefreshKey: 0,
       userRole: localStorage.getItem('userRole'),
       currentPage: 1, // Track the current page number
       totalPages: 5,  // Set the total number of pages (this can be dynamic based on the content)
@@ -875,6 +1378,8 @@ export default {
         province3: '',
         area_hectares3: ''
       },
+      isUpdating: false,
+      uploadProgress: 0,
       isLoading: false,
       id: null,
       overallStatus: '',
@@ -882,6 +1387,8 @@ export default {
       showChildComponent: false,
       selectedStatus: '',
       otherStatus: '',
+      draggedRequirementIndex: null,
+      draggedChronologyIndex: null,
       visibleLocationCount: 1,
 
       requirements: [],
@@ -893,47 +1400,335 @@ export default {
   },
   methods: {
 
+
+      startRequirementDrag(index, event) {
+        this.draggedRequirementIndex = index;
+
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData(
+          'text/plain',
+          String(index)
+        );
+      },
+
+      dropRequirement(targetIndex) {
+        const sourceIndex = this.draggedRequirementIndex;
+
+        if (
+          sourceIndex === null ||
+          sourceIndex === targetIndex
+        ) {
+          this.draggedRequirementIndex = null;
+          return;
+        }
+
+        const [movedRequirement] = this.requirements.splice(
+          sourceIndex,
+          1
+        );
+
+        this.requirements.splice(
+          targetIndex,
+          0,
+          movedRequirement
+        );
+
+        // Update the order saved to the database
+        this.requirements.forEach((requirement, index) => {
+          requirement.requirement_no = index + 1;
+        });
+
+        this.draggedRequirementIndex = null;
+      },
+
+      endRequirementDrag() {
+        this.draggedRequirementIndex = null;
+      },
+      normalizeTemplateRequirements(templateRows = []) {
+        return templateRows.map((item, index) => {
+          const rowType =
+            item.row_type === 'header'
+              ? 'header'
+              : 'requirement';
+
+          return {
+            id: null,
+            requirement_no: index + 1,
+            requirement_text: item.requirement_text || '',
+            row_type: rowType,
+            remarks: '',
+            recommendation: '',
+            uploads: []
+          };
+        });
+      },
+
+      async loadRequirementTemplate(requireConfirmation = true) {
+        if (!this.applicationType) {
+          alert('Application type is not available.');
+          return;
+        }
+
+        if (
+          requireConfirmation &&
+          this.requirements.length > 0
+        ) {
+          const confirmed = confirm(
+            'Loading the template will replace the current requirements on this page. Continue?'
+          );
+
+          if (!confirmed) {
+            return;
+          }
+        }
+
+        try {
+          const response = await axios.get(
+            `${API_BASE_URL}/api/mandatory-requirement-templates/` +
+            `${encodeURIComponent(this.applicationType)}`
+          );
+
+          const templateRows = Array.isArray(response.data)
+            ? response.data
+            : Array.isArray(response.data?.data)
+              ? response.data.data
+              : [];
+
+          if (templateRows.length === 0) {
+            if (requireConfirmation) {
+              alert(
+                `No saved requirement template exists for ` +
+                `${this.applicationType.toUpperCase()}.`
+              );
+            }
+
+            return;
+          }
+
+          this.requirements =
+            this.normalizeTemplateRequirements(templateRows);
+        } catch (error) {
+          console.error(
+            'Failed to load requirement template:',
+            error
+          );
+
+          alert(
+            error.response?.data?.message ||
+            'Failed to load the requirement template.'
+          );
+        }
+      },
+
+      async saveRequirementsAsTemplate({
+        confirmSave = true,
+        showSuccess = true
+      } = {}) {
+        if (!this.applicationType) {
+          throw new Error(
+            'Application type is not available. Template cannot be saved.'
+          );
+        }
+
+        const requirementsToSave = this.requirements
+          .map(item => ({
+            requirement_text: String(
+              item.requirement_text || ''
+            ).trim(),
+
+            row_type:
+              item.row_type === 'header'
+                ? 'header'
+                : 'requirement'
+          }))
+          .filter(item => item.requirement_text !== '');
+
+        /*
+        * Do not overwrite an existing template with an empty list.
+        */
+        if (requirementsToSave.length === 0) {
+          console.warn(
+            'Template was not updated because there are no requirements.'
+          );
+
+          return false;
+        }
+
+        if (confirmSave) {
+          const confirmed = confirm(
+            `Replace the saved ${this.applicationType.toUpperCase()} ` +
+            `template with the current requirement list?`
+          );
+
+          if (!confirmed) {
+            return false;
+          }
+        }
+
+        try {
+          await axios.post(
+            `${API_BASE_URL}/api/mandatory-requirement-templates/` +
+            `${encodeURIComponent(this.applicationType)}`,
+            {
+              requirements: requirementsToSave
+            }
+          );
+
+          if (showSuccess) {
+            alert(
+              'Requirement template saved successfully. ' +
+              'It can now be loaded by other applications of the same type.'
+            );
+          }
+
+          return true;
+        } catch (error) {
+          console.error(
+            'Failed to save requirement template:',
+            error
+          );
+
+          /*
+          * When called by UPDATE, rethrow the error so the main
+          * update catch block knows that template saving failed.
+          */
+          if (!showSuccess) {
+            throw error;
+          }
+
+          alert(
+            error.response?.data?.message ||
+            'Failed to save the requirement template.'
+          );
+
+          return false;
+        }
+      },
+
+
+
+    calculateTotalArea(detail = {}) {
+      const areaFields = [
+        'area_hectares',
+        'area_hectares1',
+        'area_hectares2',
+        'area_hectares3'
+      ];
+
+      const total = areaFields.reduce((sum, field) => {
+        const value = parseFloat(detail[field]);
+
+        return sum + (Number.isFinite(value) ? value : 0);
+      }, 0);
+
+      return Number(total.toFixed(4));
+    },
+
     addRequirement() {
       this.requirements.push({
         id: null,
         requirement_no: this.requirements.length + 1,
         requirement_text: '',
+        row_type: 'requirement',
         remarks: '',
         recommendation: '',
         uploads: []
       });
     },
+    
+    addSectionHeader() {
+    const headerName = prompt(
+      'Enter the requirement group name:',
+      'OTHER REQUIREMENTS'
+    );
+
+    if (!headerName || !headerName.trim()) {
+      return;
+    }
+
+    this.requirements.push({
+      id: null,
+      requirement_no: this.requirements.length + 1,
+      requirement_text: headerName.trim(),
+      row_type: 'header',
+      remarks: '',
+      recommendation: '',
+      uploads: []
+    });
+
+    this.renumberRequirementRows();
+  },
+
+
+
+    renumberRequirementRows() {
+      this.requirements.forEach((item, index) => {
+        item.requirement_no = index + 1;
+      });
+    },
+
+    getRequirementDisplayNumber(index) {
+      let visibleNumber = 0;
+
+      for (
+        let currentIndex = 0;
+        currentIndex <= index;
+        currentIndex++
+      ) {
+        const row = this.requirements[currentIndex];
+
+        if (!row) {
+          continue;
+        }
+
+        if (row.row_type === 'header') {
+          visibleNumber = 0;
+          continue;
+        }
+
+        visibleNumber++;
+      }
+
+      return visibleNumber;
+    },
+
 
     removeRequirement(index) {
-      this.requirements.splice(index, 1);
+      const requirement = this.requirements[index];
 
-      this.requirements.forEach((item, i) => {
-        item.requirement_no = i + 1;
-      });
-
-      if (this.requirements.length === 0) {
-        this.requirements.push({
-          id: null,
-          requirement_no: 1,
-          requirement_text: '',
-          remarks: '',
-          recommendation: '',
-          uploads: []
-        });
+      if (!requirement) {
+        return;
       }
+
+      const message =
+        requirement.row_type === 'header'
+          ? 'Are you sure you want to remove this section header?'
+          : 'Are you sure you want to remove this requirement?';
+
+      if (!confirm(message)) {
+        return;
+      }
+
+      this.requirements.splice(index, 1);
+      this.renumberRequirementRows();
     },
 
     handleRequirementUpload(index, fileType, event) {
       const files = event?.target?.files;
-      if (!files?.length) return;
 
-      const MAX_SIZE = fileType === 'image'
-        ? 5 * 1024 * 1024
-        : 10 * 1024 * 1024;
+      if (!files?.length) {
+        return;
+      }
+
+      const MAX_FILE_SIZE =
+        2 * 1024 * 1024 * 1024; // 2 GB
 
       for (const file of files) {
-        if (file.size > MAX_SIZE) {
-          alert(`${file.name} exceeds the size limit.`);
+        if (file.size > MAX_FILE_SIZE) {
+          alert(
+            `${file.name} exceeds the maximum file size of 2 GB.`
+          );
+
           continue;
         }
 
@@ -1088,7 +1883,9 @@ export default {
 
     Object.entries(this.editDetails).forEach(([key, value]) => {
       formData.append(key, value ?? '');
+      
     });
+    formData.append('updated_by', localStorage.getItem('userId'))
 
     await axios.post(`${API_BASE_URL}/api/update_details/${this.id}`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
@@ -1114,8 +1911,18 @@ export default {
       this.expiration_date = '';
       this.renewal_file_date = '';
     },
+    
     async saveChanges() {
       if (!this.id) return;
+
+      // validation
+      const isPermitStatus =
+        ['Issued', 'Expired'].includes(this.selectedCategory)
+
+      if (isPermitStatus && !this.expiration_date) {
+        alert('Expiration Date is required for an Issued or Expired application.')
+        return
+      }
 
       this.isLoading = true;
 
@@ -1124,14 +1931,22 @@ export default {
 
         await axios.post(`${API_BASE_URL}/api/update_status/${this.id}`, formData);
 
-        // Update extra fields
         const detailsForm = new FormData();
+        detailsForm.append('updated_by', localStorage.getItem('userId'));
         detailsForm.append('expiration_date', this.expiration_date || '');
         detailsForm.append('renewal_file_date', this.renewal_file_date || '');
 
         await axios.post(`${API_BASE_URL}/api/update_details/${this.id}`, detailsForm);
-        // 🔥 THIS IS THE KEY
-        //await this.getDetails();
+
+        // ✅ UPDATE UI IMMEDIATELY (NO REFRESH)
+        this.details.status = this.selectedCategory;
+        this.details.stage_of_processing =
+          this.selectedCategory === 'On-going Process'
+            ? this.selectedOngoingProcessing
+            : '';
+
+        this.details.expiration_date = this.expiration_date;
+        this.details.renewal_file_date = this.renewal_file_date;
 
         this.closeEditModal();
 
@@ -1143,20 +1958,27 @@ export default {
     },
 
     createFormData() {
-      const formData = new FormData();
+      const formData = new FormData()
+
+      formData.append('status', this.selectedCategory)
 
       if (this.selectedCategory === 'On-going Process') {
-        formData.append('status', this.selectedCategory);
-        formData.append('stage_of_processing', this.selectedOngoingProcessing);
-      }
-      else {
-        formData.append('status', this.selectedCategory);
-        if (this.selectedCategory === 'Issued') {
-          formData.append('expiration_date', this.expiration_date);
-        }
+        formData.append(
+          'stage_of_processing',
+          this.selectedOngoingProcessing
+        )
+      } else {
+        formData.append('stage_of_processing', '')
       }
 
-      return formData;
+      if (['Issued', 'Expired'].includes(this.selectedCategory)) {
+        formData.append(
+          'expiration_date',
+          this.expiration_date || ''
+        )
+      }
+
+      return formData
     },
 
     handleError(error) {
@@ -1172,8 +1994,17 @@ export default {
     },
     //
     toggleModal() {
+      /*
+      * Force a new factsheet instance whenever View is opened.
+      * The new instance will fetch the latest requirements.
+      */
+      if (!this.isVisible) {
+        this.factsheetRefreshKey++;
+      }
+
       this.isVisible = !this.isVisible;
     },
+
     navigateToRenewal(detail_id) {
             window.location.href = `/Renewal/${detail_id}`;
         },
@@ -1207,17 +2038,63 @@ export default {
                   ? requirementsResponse.data.data
                   : [];
 
-              this.requirements = rawRequirements.map(req => ({
-                id: req.id,
-                requirement_no: req.requirement_no,
-                requirement_text: req.requirement_text || '',
-                remarks: req.remarks || '',
-                recommendation: req.recommendation || '',
-                uploads: Array.isArray(req.uploads) ? req.uploads : []
-              }));
+            if (rawRequirements.length > 0) {
+              // The current application already has saved requirements.
+            this.requirements = rawRequirements
+              .map((req, index) => {
+                const rowType =
+                  req.row_type === 'header'
+                    ? 'header'
+                    : 'requirement';
+
+                return {
+                  id: req.id,
+
+                  requirement_no:
+                    Number(req.requirement_no) || index + 1,
+
+                  requirement_text:
+                    req.requirement_text || '',
+
+                  row_type: rowType,
+
+                  remarks:
+                    rowType === 'header'
+                      ? ''
+                      : (req.remarks || ''),
+
+                  recommendation:
+                    rowType === 'header'
+                      ? ''
+                      : (req.recommendation || ''),
+
+                  uploads:
+                    rowType === 'header'
+                      ? []
+                      : (
+                          Array.isArray(req.uploads)
+                            ? req.uploads
+                            : []
+                        )
+                };
+              })
+                .sort(
+                  (a, b) =>
+                    a.requirement_no - b.requirement_no
+                );
+            } else {
+              // No requirements saved for this record.
+              // Copy the reusable template for its application type.
+              this.requirements = [];
+
+              await this.loadRequirementTemplate(false);
+            }
             } catch (error) {
               console.error('Error fetching requirements:', error);
+
               this.requirements = [];
+
+              await this.loadRequirementTemplate(false);
             }
 
             try {
@@ -1242,28 +2119,6 @@ export default {
               this.chronology = [{ id: null, date: '', remarks: '' }];
             }
 
-            if (this.requirements.length === 0) {
-              this.requirements = DEFAULT_REQUIREMENTS.map((text, index) => ({
-                id: null,
-                requirement_no: index + 1,
-                requirement_text: text,
-                remarks: '',
-                recommendation: '',
-                uploads: []
-              }));
-            }
-
-            while (this.requirements.length < 5) {
-              const index = this.requirements.length;
-              this.requirements.push({
-                id: null,
-                requirement_no: index + 1,
-                requirement_text: DEFAULT_REQUIREMENTS[index] || '',
-                remarks: '',
-                recommendation: '',
-                uploads: []
-              });
-            }
 
             try {
             const signaturesResponse = await axios.get(`${API_BASE_URL}/api/signatures/${detailId}`);
@@ -1307,135 +2162,658 @@ export default {
           } catch (error) {
             console.error('Error fetching details:', error);
 
-            this.requirements = DEFAULT_REQUIREMENTS.map((text, index) => ({
-              id: null,
-              requirement_no: index + 1,
-              requirement_text: text,
-              remarks: '',
-              recommendation: '',
-              uploads: []
-            }));
+          this.requirements = [];
 
             this.chronology = [{ id: null, date: '', remarks: '' }];
           }
 
 
-        },
+      },
+
 
     addChronologyRow() {
       this.chronology.push({ id: null, date: '', remarks: '' });
     },
-    removeChronologyRow(index) {
-          this.chronology.splice(index, 1);
 
-          // Ensure at least one row exists
-          if (this.chronology.length === 0) {
-      this.chronology.push({ id: null, date: '', remarks: '' });
-    }
+    startChronologyDrag(index, event) {
+      this.draggedChronologyIndex = index;
+
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData(
+        'text/plain',
+        String(index)
+      );
+    },
+
+    dropChronology(targetIndex) {
+      const sourceIndex = this.draggedChronologyIndex;
+
+      if (
+        sourceIndex === null ||
+        sourceIndex === targetIndex
+      ) {
+        this.draggedChronologyIndex = null;
+        return;
+      }
+
+      const reordered = [...this.chronology];
+
+      const [movedEntry] = reordered.splice(
+        sourceIndex,
+        1
+      );
+
+      reordered.splice(
+        targetIndex,
+        0,
+        movedEntry
+      );
+
+      this.chronology = reordered;
+
+      // Keep the database order synchronized
+      this.chronology.forEach((entry, index) => {
+        entry.sort_order = index + 1;
+      });
+
+      this.draggedChronologyIndex = null;
+    },
+
+    endChronologyDrag() {
+      this.draggedChronologyIndex = null;
+    },
+
+    async removeChronologyRow(index) {
+      const row = this.chronology[index];
+
+      // ✅ ADD CONFIRM MESSAGE
+      const confirmed = confirm('Are you sure you want to remove this chronology entry?');
+
+      if (!confirmed) return;
+
+      // If saved in DB → delete immediately (optional but better)
+      if (row.id) {
+        try {
+          await axios.delete(`${API_BASE_URL}/api/chronology/${row.id}`);
+        } catch (error) {
+          console.error(error);
+          alert('Failed to delete from database');
+          return;
+        }
+      }
+
+      // Remove from UI
+      this.chronology.splice(index, 1);
+
+      // Ensure at least 1 row remains
+      if (this.chronology.length === 0) {
+        this.chronology.push({ id: null, date: '', remarks: '' });
+      }
     },
 
     async update() {
-        // Validate chronology date first
-        const hasEmptyChronologyDate = this.chronology.some(item => {
-          const hasRemarks = item.remarks && item.remarks.trim() !== '';
-          const hasDate = item.date && item.date.trim() !== '';
+      /*
+      |--------------------------------------------------------------------------
+      | PREVENT REPEATED UPDATE CLICKS
+      |--------------------------------------------------------------------------
+      */
 
-          // require date when row has remarks or when row exists but date is empty
-          return !hasDate && (hasRemarks || this.chronology.length > 0);
+      if (this.isUpdating) {
+        return;
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | VALIDATE REQUIREMENTS
+      |--------------------------------------------------------------------------
+      */
+
+      if (
+        !Array.isArray(this.requirements) ||
+        this.requirements.length === 0
+      ) {
+        alert(
+          'At least one mandatory requirement or section header is required.'
+        );
+
+        return;
+      }
+
+      const hasBlankRequirementText =
+        this.requirements.some(requirement => {
+          return (
+            !requirement.requirement_text ||
+            String(requirement.requirement_text).trim() === ''
+          );
         });
 
-        
+      if (hasBlankRequirementText) {
+        alert(
+          'Please enter text for every requirement and section header.'
+        );
+
+        return;
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | VALIDATE CHRONOLOGY
+      |--------------------------------------------------------------------------
+      | A chronology row may remain completely empty.
+      | A date is required only when remarks have been entered.
+      */
+
+      const hasEmptyChronologyDate =
+        this.chronology.some(item => {
+          const hasRemarks =
+            item.remarks &&
+            String(item.remarks).trim() !== '';
+
+          const hasDate =
+            item.date &&
+            String(item.date).trim() !== '';
+
+          return hasRemarks && !hasDate;
+        });
+
+      if (hasEmptyChronologyDate) {
+        alert(
+          'Please provide a date for every chronology entry that has remarks.'
+        );
+
+        return;
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | VALIDATE INDIVIDUAL AND COMBINED NEW FILE SIZES
+      |--------------------------------------------------------------------------
+      | Existing database uploads are not counted because they do not have
+      | an upload.file property.
+      */
+
+      const MAX_FILE_SIZE =
+        2 * 1024 * 1024 * 1024; // 2 GB per file
+
+      const MAX_TOTAL_UPLOAD_SIZE =
+        2.5 * 1024 * 1024 * 1024; // 2.5 GB total request
+
+      let totalUploadSize = 0;
+      let oversizedFileName = '';
+
+      this.requirements.forEach(requirement => {
+        (requirement.uploads || []).forEach(upload => {
+          if (upload.file instanceof File) {
+            if (upload.file.size > MAX_FILE_SIZE) {
+              oversizedFileName = upload.file.name;
+            }
+
+            totalUploadSize += upload.file.size;
+          }
+        });
+      });
+
+      if (oversizedFileName) {
+        alert(
+          `${oversizedFileName} exceeds the maximum file size of 2 GB.`
+        );
+
+        return;
+      }
+
+      if (totalUploadSize > MAX_TOTAL_UPLOAD_SIZE) {
+        alert(
+          'The combined size of newly selected files exceeds 2.5 GB. ' +
+          'Please upload fewer files at one time.'
+        );
+
+        return;
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | BEGIN UPDATE
+      |--------------------------------------------------------------------------
+      */
+
+      this.isUpdating = true;
+      this.uploadProgress = 0;
+
       try {
-        const detailId = this.$route.params.detail_id;
+        const detailId =
+          this.$route.params.detail_id ||
+          this.detail_id;
 
-        console.log('1. Updating mtsrstatus...');
-        await axios.post(`${API_BASE_URL}/api/update_mtsrstatus/${detailId}`, {
-          id_reference: detailId,
-          overallstatus: this.overallStatus
-        });
+        if (!detailId) {
+          throw new Error(
+            'Application detail ID is unavailable.'
+          );
+        }
 
-        console.log('2. Updating mandatory requirements...');
+        const updatedBy =
+          localStorage.getItem('userId') || '';
+
+        /*
+        |--------------------------------------------------------------------------
+        | BUILD MANDATORY REQUIREMENTS FORM DATA
+        |--------------------------------------------------------------------------
+        */
+
+        console.log(
+          '1. Preparing mandatory requirements...'
+        );
+
         const requirementsForm = new FormData();
-        requirementsForm.append('id_reference', detailId);
+
+        requirementsForm.append(
+          'id_reference',
+          detailId
+        );
+
+        requirementsForm.append(
+          'updated_by',
+          updatedBy
+        );
+
         requirementsForm.append(
           'requirements',
           JSON.stringify(
-            this.requirements.map((req, index) => ({
-              id: req.id,
-              requirement_no: index + 1,
-              requirement_text: req.requirement_text,
-              remarks: req.remarks,
-              recommendation: req.recommendation
-            }))
+            this.requirements.map((req, index) => {
+              const rowType =
+                req.row_type === 'header'
+                  ? 'header'
+                  : 'requirement';
+
+              return {
+                id: req.id || null,
+
+                requirement_no:
+                  index + 1,
+
+                requirement_text:
+                  String(
+                    req.requirement_text || ''
+                  ).trim(),
+
+                row_type:
+                  rowType,
+
+                remarks:
+                  rowType === 'header'
+                    ? null
+                    : (req.remarks || null),
+
+                recommendation:
+                  rowType === 'header'
+                    ? null
+                    : (req.recommendation || null)
+              };
+            })
           )
         );
 
+        /*
+        |--------------------------------------------------------------------------
+        | APPEND ONLY NEWLY SELECTED FILES
+        |--------------------------------------------------------------------------
+        */
+
         this.requirements.forEach((req, index) => {
+          if (req.row_type === 'header') {
+            return;
+          }
+
           (req.uploads || []).forEach(upload => {
             if (upload.file instanceof File) {
-              requirementsForm.append(`uploads[${index}][]`, upload.file);
-              requirementsForm.append(`uploads_meta[${index}][]`, upload.file_type);
+              requirementsForm.append(
+                `uploads[${index}][]`,
+                upload.file
+              );
+
+              requirementsForm.append(
+                `uploads_meta[${index}][]`,
+                upload.file_type || 'document'
+              );
             }
           });
         });
 
-        await axios.post(
-          `${API_BASE_URL}/api/mandatory_requirements/update/${detailId}`,
-          requirementsForm
+        /*
+        |--------------------------------------------------------------------------
+        | UPDATE REQUIREMENTS AND UPLOAD FILES
+        |--------------------------------------------------------------------------
+        */
+
+        console.log(
+          '2. Updating mandatory requirements...'
         );
 
-        console.log('3. Updating chronology...');
-        await axios.post(`${API_BASE_URL}/api/chronology/update/${detailId}`, {
-          id_reference: detailId,
-          chronology: this.chronology.map((item, index) => ({
-            id: item.id || null,
-            chronology_date: item.date,
-            chronology_remarks: item.remarks,
-            sort_order: index + 1
-          }))
-        });
+        await axios.post(
+          `${API_BASE_URL}/api/mandatory_requirements/update/${detailId}`,
+          requirementsForm,
+          {
+            onUploadProgress: progressEvent => {
+              if (
+                !progressEvent.total ||
+                progressEvent.total <= 0
+              ) {
+                return;
+              }
 
-        console.log('4. Updating signatures...');
-        await axios.post(`${API_BASE_URL}/api/signatures/update/${detailId}`, {
-          id_reference: detailId,
-          signatures: [
-            ...this.preparedBy
-              .filter(p => p.name || p.designation)
-              .map((p) => ({
-                id: p.id || null,
-                signature_type: 'prepared',
-                name: p.name,
-                designation: p.designation
-              })),
-            ...this.receivedBy
-              .filter(p => p.name || p.designation)
-              .map((p) => ({
-                id: p.id || null,
-                signature_type: 'received',
-                name: p.name,
-                designation: p.designation
-              })),
-            ...this.receivedNotedBy
-              .filter(p => p.name || p.designation)
-              .map((p) => ({
-                id: p.id || null,
-                signature_type: 'received_noted',
-                name: p.name,
-                designation: p.designation
-              }))
-          ]
-        });
+              this.uploadProgress = Math.min(
+                100,
+                Math.round(
+                  (
+                    progressEvent.loaded *
+                    100
+                  ) / progressEvent.total
+                )
+              );
+            }
+          }
+        );
 
-        alert('Update successful');
-        await this.getDetails();
+        /*
+        |--------------------------------------------------------------------------
+        | PREPARE CHRONOLOGY
+        |--------------------------------------------------------------------------
+        */
 
+        const validChronology =
+          this.chronology
+            .filter(item => {
+              return (
+                item.id ||
+                (
+                  item.date &&
+                  String(item.date).trim() !== ''
+                ) ||
+                (
+                  item.remarks &&
+                  String(item.remarks).trim() !== ''
+                )
+              );
+            })
+            .map((item, index) => ({
+              id:
+                item.id || null,
+
+              chronology_date:
+                item.date || '',
+
+              chronology_remarks:
+                item.remarks || '',
+
+              sort_order:
+                index + 1
+            }));
+
+        /*
+        |--------------------------------------------------------------------------
+        | PREPARE SIGNATURES
+        |--------------------------------------------------------------------------
+        */
+
+        const signatures = [
+          ...this.preparedBy
+            .filter(person => {
+              return (
+                person.name ||
+                person.designation
+              );
+            })
+            .map(person => ({
+              id:
+                person.id || null,
+
+              signature_type:
+                'prepared',
+
+              name:
+                person.name || '',
+
+              designation:
+                person.designation || ''
+            })),
+
+          ...this.receivedBy
+            .filter(person => {
+              return (
+                person.name ||
+                person.designation
+              );
+            })
+            .map(person => ({
+              id:
+                person.id || null,
+
+              signature_type:
+                'received',
+
+              name:
+                person.name || '',
+
+              designation:
+                person.designation || ''
+            })),
+
+          ...this.receivedNotedBy
+            .filter(person => {
+              return (
+                person.name ||
+                person.designation
+              );
+            })
+            .map(person => ({
+              id:
+                person.id || null,
+
+              signature_type:
+                'received_noted',
+
+              name:
+                person.name || '',
+
+              designation:
+                person.designation || ''
+            }))
+        ];
+
+        /*
+        |--------------------------------------------------------------------------
+        | UPDATE OTHER APPLICATION SECTIONS
+        |--------------------------------------------------------------------------
+        | These requests are independent, so they can run together.
+        */
+
+        console.log(
+          '3. Updating related application data...'
+        );
+
+        const updateRequests = [];
+
+        if (
+          this.overallStatus &&
+          String(this.overallStatus).trim() !== ''
+        ) {
+          updateRequests.push(
+            axios.post(
+              `${API_BASE_URL}/api/update_mtsrstatus/${detailId}`,
+              {
+                id_reference:
+                  detailId,
+
+                overallstatus:
+                  this.overallStatus,
+
+                updated_by:
+                  updatedBy
+              }
+            )
+          );
+        }
+
+        if (validChronology.length > 0) {
+          updateRequests.push(
+            axios.post(
+              `${API_BASE_URL}/api/chronology/update/${detailId}`,
+              {
+                id_reference:
+                  detailId,
+
+                updated_by:
+                  updatedBy,
+
+                chronology:
+                  validChronology
+              }
+            )
+          );
+        }
+
+        updateRequests.push(
+          axios.post(
+            `${API_BASE_URL}/api/signatures/update/${detailId}`,
+            {
+              id_reference:
+                detailId,
+
+              updated_by:
+                updatedBy,
+
+              signatures:
+                signatures
+            }
+          )
+        );
+
+        const detailsForm =
+          new FormData();
+
+        detailsForm.append(
+          'updated_by',
+          updatedBy
+        );
+
+        updateRequests.push(
+          axios.post(
+            `${API_BASE_URL}/api/update_details/${detailId}`,
+            detailsForm
+          )
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | UPDATE REUSABLE TEMPLATE
+        |--------------------------------------------------------------------------
+        | This preserves your current behavior of updating the shared template
+        | every time UPDATE is clicked.
+        */
+
+        updateRequests.push(
+          this.saveRequirementsAsTemplate({
+            confirmSave: false,
+            showSuccess: false
+          })
+        );
+
+        await Promise.all(updateRequests);
+
+        /*
+        |--------------------------------------------------------------------------
+        | REFRESH PAGE DATA
+        |--------------------------------------------------------------------------
+        */
+
+        console.log(
+          '4. Refreshing application data...'
+        );
+
+      await this.getDetails();
+
+      this.factsheetRefreshKey++;
+
+      alert(
+        'Update successful. The requirements, uploads, and factsheet were refreshed.'
+      );
       } catch (error) {
-        console.error('Update failed:', error);
-        console.error('Failed URL:', error.config?.url);
-        console.error('Response data:', error.response?.data);
-        alert(`Update failed at: ${error.config?.url}`);
+        console.error(
+          'Update failed:',
+          error
+        );
+
+        console.error(
+          'Failed URL:',
+          error.config?.url
+        );
+
+        console.error(
+          'Response data:',
+          error.response?.data
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | REQUEST TOO LARGE
+        |--------------------------------------------------------------------------
+        */
+
+        if (error.response?.status === 413) {
+          alert(
+            'The selected files exceed the server request-size limit. ' +
+            'Check PHP post_max_size and upload fewer files at one time.'
+          );
+
+          return;
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | VALIDATION ERROR
+        |--------------------------------------------------------------------------
+        */
+
+        if (error.response?.status === 422) {
+          const validationMessage =
+            error.response?.data?.message ||
+            'The submitted data or files are invalid.';
+
+          alert(
+            `Validation failed: ${validationMessage}`
+          );
+
+          return;
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | GENERAL ERROR
+        |--------------------------------------------------------------------------
+        */
+
+        const errorMessage =
+          error.response?.data?.error ||
+          error.response?.data?.message ||
+          error.message ||
+          'An unknown update error occurred.';
+
+        alert(
+          `Update failed: ${errorMessage}`
+        );
+      } finally {
+        this.isUpdating = false;
+        this.uploadProgress = 0;
       }
     },
+
+
+
+
+
+
+
+
+
   },
   mounted() {
       this.getDetails();
@@ -1461,6 +2839,31 @@ export default {
   border: 1px solid #d1d5db;
   padding: 8px;
   border-radius: 8px;
+}
+
+.drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  padding: 3px 7px;
+  color: #374151;
+  background-color: #d1d5db;
+  border: 1px solid #9ca3af;
+  border-radius: 4px;
+  cursor: grab;
+  user-select: none;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.drag-handle:hover {
+  background-color: #e5e7eb;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+  background-color: #9ca3af;
 }
 </style>
 

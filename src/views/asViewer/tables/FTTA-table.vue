@@ -1,17 +1,6 @@
 
 <template>
   <div class="table">
-    <!-- Status Section  -->
-    <div class="flex justify-center">
-      <p class="m-8 border border-green-800 p-2 rounded-lg">On-going Process: {{ statusCount('On-going Process') }}</p>
-      <p class="m-8 border border-green-800 p-2 rounded-lg">Denied: {{ statusCount('Denied') }}</p>
-      <p class="m-8 border border-green-800 p-2 rounded-lg">With Order of Finality: {{ statusCount('With Order of Finality') }}</p>
-      <p class="m-8 border border-green-800 p-2 rounded-lg">Issued: {{ statusCount('Issued') }}</p>
-      <p class="m-8 border border-green-800 p-2 rounded-lg">Endorsed to MGB CO for Clearance: {{ statusCount('Endorsed to MGB CO for Clearance') }}</p>
-      <p class="m-8 border border-green-800 p-2 rounded-lg">Endorsed to MGB CO for Approval: {{ statusCount('Endorsed to MGB CO for Approval') }}</p>
-      <p class="m-8 border border-green-800 p-2 rounded-lg">Issued Expired: {{ statusCount('Issued Expired') }}</p>
-    </div>
-
     <!-- Search and Add Section -->
     <div class="flex justify-between mt-8">
       <div class="h-10 flex w-2/5 ml-6">
@@ -83,10 +72,9 @@
 </template>
 
 <script>
-import axios from 'axios';
 import { ref } from 'vue';
-import { API_BASE_URL } from '../../../config';
 import { viewDetail, detail_id } from '../dashboards/v-FTAA-dashboard.vue';
+import { fetchViewerMtesDetails } from './viewerTableUtils';
 
 export default {
   name: 'typeofapp',
@@ -156,8 +144,7 @@ export default {
     },
     async fetchDetails() {
       try {
-        const response = await axios.get(`${API_BASE_URL}/get_details/`);
-        this.details = response.data.filter(det => det.application == 'ftta');
+        this.details = await fetchViewerMtesDetails('ftta');
       } catch (error) {
         console.error('Error fetching details:', error);
       }

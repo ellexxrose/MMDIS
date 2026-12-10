@@ -366,23 +366,26 @@
 </div>
 </template>
 
-<script setup>
+
+<script>
 import Header from '../../components/header.vue'
 import UserBtn from '../../components/user-dbbtn.vue'
 import imagees from '../../components/MTES/modals/imguploads.vue'
 import { API_BASE_URL } from '../../config'
 
-</script>
-
-<script>
 export default {
   name: 'typeapp',
+
   components: {
+    Header,
+    UserBtn,
     imagees
   },
+
   props: {
     detail_id: String,
   },
+
   data() {
     return {
       EditModal: false,

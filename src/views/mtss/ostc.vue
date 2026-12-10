@@ -48,7 +48,7 @@
       <!-- Buttons RIGHT SIDE -->
       <div class="flex gap-3 mr-4">
 
-        <AddBtn v-if="!isMMD" @click="showModal = true" />
+        <AddBtn v-if="!isReadOnly" @click="showModal = true" />
 
         <!--<button
           v-if="!isMMD"
@@ -109,7 +109,7 @@
             </th>
             <th scope="col" class="px-6 py-3">MMD Personnel</th>
             <th scope="col" class="px-6 py-3 text-center">Proof of MOV Uploaded</th>
-            <th v-if="!isMMD" scope="col" class="px-6 py-3 flex justify-center">Action</th>
+            <th v-if="!isReadOnly" scope="col" class="px-6 py-3 flex justify-center">Action</th>
           </tr>
         </thead>
         <tbody>
@@ -130,10 +130,10 @@
             <td class="px-6 py-4 text-center">
               <button @click="openPDF(entry.MOVpdf)" class="bg-red-500 text-white px-2 py-1 rounded">View</button>
             </td>
-            <td class="px-6 py-4 flex justify-center">
+            <td v-if="!isReadOnly" class="px-6 py-4 flex justify-center">
               <!-- this is the button to open the modal for updating entry -->
-              <button v-if="!isMMD" @click="openUpdateModal(entry.no)" class="bg-grey-100 text-white px-2 py-1 rounded"><img src="../../assets/icons/edit.png" style="width: 25px;"></button>
-              <button v-if="!isMMD" @click="deleteEntry(entry.no)" class="bg-grey-100 text-white px-2 py-1 rounded "><img src="../../assets/icons/remove.png" style="width: 20px;"></button>
+              <button v-if="!isReadOnly" @click="openUpdateModal(entry.no)" class="bg-grey-100 text-white px-2 py-1 rounded"><img src="../../assets/icons/edit.png" style="width: 25px;"></button>
+              <button v-if="!isReadOnly" @click="deleteEntry(entry.no)" class="bg-grey-100 text-white px-2 py-1 rounded "><img src="../../assets/icons/remove.png" style="width: 20px;"></button>
             </td>
           </tr>
         </tbody>
@@ -390,12 +390,12 @@
 </template>
 
 <script>
-import Header from '../../components/header.vue'; // Import Header component
-import AddBtn from '../../components/MTSS/add-btn.vue'; // Import Add Button component
-import UserBtn from '../../components/user-dbbtn.vue'; // Import User Button component
-import MonthBarChart from '../../components/bymonth-barchart.vue';
-import axios from 'axios';
-import debounce from 'lodash/debounce';
+import Header from '../../components/header.vue'
+import AddBtn from '../../components/MTSS/add-btn.vue'
+import UserBtn from '../../components/user-dbbtn.vue'
+import MonthBarChart from '../../components/bymonth-barchart.vue'
+import axios from 'axios'
+import debounce from 'lodash/debounce'
 import { API_BASE_URL } from '../../config'
 
 export default {
@@ -403,62 +403,75 @@ export default {
 
   data() {
     return {
-      ostc: [], // Array to store fetched entries
-      searchQuery: '', // Search query string
-      sortKey: '', // Key to sort entries by
-      sortOrder: 'asc', // Sorting order (ascending by default)
-      showModal: false, // State for add entry modal
-      newEntry: this.getEmptyEntry(), // Template for a new entry
-      isUpdateModalOpen: false, // State to track if the update modal is open
-      updateEntry: this.getEmptyEntry(), // Object to store the entry being updated
-      debouncedSearch: this.debounce(this.search, 300), // Debounced search function
+      ostc: [],
+      searchQuery: '',
+      sortKey: '',
+      sortOrder: 'asc',
+      showModal: false,
+      newEntry: this.getEmptyEntry(),
+      isUpdateModalOpen: false,
+      updateEntry: this.getEmptyEntry(),
+      debouncedSearch: this.debounce(this.search, 300),
       file: null,
-      userRole: localStorage.getItem('userRole') || '', // Store user role for reactivity
+      userRole: (localStorage.getItem('userRole') || '').toLowerCase().trim(),
       deleteMOV: false,
-      showDeleteAllModal: false, // State for delete all confirmation modal
+      showDeleteAllModal: false,
+      isLoading: true,
 
-      // Add hideColumns object to control visibility of specific columns
       hideColumns: {
         received_ord: true,
         received_mmd: true,
         payment_date: true,
         sample_inspection: true,
       },
-    };
-  },
-  
-
-  computed: {
-    filteredEntries() {
-      return this.getFilteredAndSortedData();
-    },
-    totalSum() {
-      const latestYear = Math.max(...this.ostc.map(item => new Date(item.issued).getFullYear()));
-      return this.ostc
-        .filter(ostc => new Date(ostc.issued).getFullYear() === latestYear)
-        .length;
-    },
-    monthlyTotals() {
-      const latestYear = Math.max(...(this.ostc || []).map(item => new Date(item.issued).getFullYear()));
-      const monthlyData = Array(12).fill(0);
-
-      (this.ostc || []).forEach(entry => {
-        const releaseDate = new Date(entry.issued);
-        if (releaseDate.getFullYear() === latestYear) {
-          const month = releaseDate.getMonth();
-          monthlyData[month]++;
-        }
-      });
-
-      return monthlyData;
-    },
-    year() {
-      return new Date().getFullYear();
-    },
-    isMMD() {
-      return this.userRole === 'mmd';
     }
   },
+
+  computed: {
+    isViewer() {
+      return (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+        .toLowerCase()
+        .trim() === 'asviewer'
+    },
+
+    isCrossViewer() {
+      const ownSection = (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+        .toLowerCase()
+        .trim()
+      const allowedSections = JSON.parse(localStorage.getItem('allowed_sections') || '[]')
+      const pageSection = 'mtss'
+      return allowedSections.includes(pageSection) && ownSection !== pageSection
+    },
+    isReadOnly() {
+      return this.isViewer || this.isMMD || this.isCrossViewer
+    },
+    filteredEntries() {
+      return this.getFilteredAndSortedData()
+    },
+    totalSum() {
+      if (!this.ostc.length) return 0
+      const latestYear = Math.max(...this.ostc.map(item => new Date(item.issued).getFullYear()))
+      return this.ostc.filter(ostc => new Date(ostc.issued).getFullYear() === latestYear).length
+    },
+    monthlyTotals() {
+      if (!this.ostc.length) return Array(12).fill(0)
+      const latestYear = Math.max(...this.ostc.map(item => new Date(item.issued).getFullYear()))
+      const monthlyData = Array(12).fill(0)
+
+      this.ostc.forEach(entry => {
+        const releaseDate = new Date(entry.issued)
+        if (releaseDate.getFullYear() === latestYear) {
+          monthlyData[releaseDate.getMonth()]++
+        }
+      })
+
+      return monthlyData
+    },
+    isMMD() {
+      return this.userRole === 'mmd'
+    }
+  },
+
   methods: {
     getEmptyEntry() {
       return {
@@ -476,68 +489,105 @@ export default {
         issued: '',
         mmd_personnel: '',
         MOVpdf: '',
-      };
+      }
+    },
+
+    async fetchOSTC() {
+      this.isLoading = true
+
+      try {
+        const role = (localStorage.getItem('section') || localStorage.getItem('userRole') || '').toLowerCase().trim()
+
+        if (role === 'asviewer') {
+          const viewerId = localStorage.getItem('userId')
+          const approvedType = (localStorage.getItem('approved_application_type') || '').trim().toLowerCase()
+          const approvedName = (localStorage.getItem('approved_applicant_name') || '').trim()
+
+          if (approvedType !== 'ostc') {
+            alert(`You only have access to ${approvedType || 'approved data'}.`)
+            this.$router.push('/asViewer/mtss')
+            return
+          }
+
+          const accessRes = await axios.post(`${API_BASE_URL}/api/viewer-has-access`, {
+            viewer_account_id: viewerId,
+            section: 'mtss',
+            application_type: approvedType,
+            applicant_name: approvedName
+          })
+
+          if (!accessRes.data.has_access) {
+            alert('You do not have access to this data.')
+            this.$router.push('/asViewer')
+            return
+          }
+
+          const response = await axios.get(`${API_BASE_URL}/api/MonitoringOSTC`, {
+            params: {
+              viewer: 1,
+              client: approvedName
+            }
+          })
+
+          this.ostc = response.data
+        } else {
+          const response = await axios.get(`${API_BASE_URL}/api/MonitoringOSTC`)
+          this.ostc = response.data
+        }
+      } catch (error) {
+        console.error('Error fetching monitoringOSTC:', error)
+        alert('Failed to load data.')
+      } finally {
+        this.isLoading = false
+      }
     },
 
     confirmDeleteAll() {
-      this.showDeleteAllModal = false;
+      this.showDeleteAllModal = false
       axios.delete(`${API_BASE_URL}/api/MonitoringOSTC/deleteAllRecords`)
         .then(() => {
-          this.ostc = [];
-          alert("All entries deleted successfully.");
+          this.ostc = []
+          alert("All entries deleted successfully.")
         })
         .catch(error => {
-          console.error(error);
-          alert("Failed to delete all entries.");
-        });
+          console.error(error)
+          alert("Failed to delete all entries.")
+        })
     },
 
     deleteEntry(no) {
-      if (!confirm('Are you sure you want to delete this entry?')) {
-        return;
-      }
+      if (!confirm('Are you sure you want to delete this entry?')) return
+
       axios.delete(`${API_BASE_URL}/api/MonitoringOSTC/${no}`)
-        .then(response => {
-          this.ostc = this.ostc.filter(entry => entry.no !== no);
-          alert('Entry deleted successfully!');
+        .then(() => {
+          this.ostc = this.ostc.filter(entry => entry.no !== no)
+          alert('Entry deleted successfully!')
         })
         .catch(error => {
-          console.error('Error deleting entry:', error);
-          alert('Failed to delete the entry.');
-        });
-    },
-    fetchOSTC() {
-      axios.get(`${API_BASE_URL}/api/MonitoringOSTC`)
-        .then(response => {
-          console.log('Fetched data:', response.data);
-          this.ostc = response.data;
+          console.error('Error deleting entry:', error)
+          alert('Failed to delete the entry.')
         })
-        .catch(error => {
-          console.error('Error fetching monitoringOSTC:', error);
-          alert('Failed to load data. Please check if the backend server is running.');
-        });
     },
 
     addNewEntry() {
-
-      // Client-side validation for required fields
-      const requiredFields = ['client', 'certification_no', 'kind_of_sample', 'weight','source_origin','destination','issued'];
+      const requiredFields = ['client', 'certification_no', 'kind_of_sample', 'weight', 'source_origin', 'destination', 'issued']
       for (const field of requiredFields) {
         if (!this.newEntry[field]) {
-          alert(`The field "${field.replace(/_/g, ' ')}" is required.`);
-          return;
+          alert(`The field "${field.replace(/_/g, ' ')}" is required.`)
+          return
         }
       }
 
-      const fileInput = this.$refs.MOVpdf.files[0] || null;
+      const fileInput = this.$refs.MOVpdf.files[0] || null
 
       if (fileInput && fileInput.size > 5 * 1024 * 1024) {
-        alert('File size exceeds 5MB.');
-        return;
+        alert('File size exceeds 5MB.')
+        return
       }
 
-      const formData = new FormData();
+      const formData = new FormData()
       formData.append('client', this.newEntry.client);
+      formData.append('created_by', localStorage.getItem('userId'));
       formData.append('certification_no', this.newEntry.certification_no);
       formData.append('kind_of_sample', this.newEntry.kind_of_sample);
       formData.append('weight', this.newEntry.weight);
@@ -551,181 +601,166 @@ export default {
       formData.append('mmd_personnel', this.newEntry.mmd_personnel);
 
       if (fileInput) {
-        formData.append('MOVpdf', fileInput);
+        formData.append('MOVpdf', fileInput)
       }
 
       axios.post(`${API_BASE_URL}/api/MonitoringOSTC`, formData)
         .then(response => {
-          console.log('Added new entry:', response.data);
-          this.ostc.push(response.data);
-          this.newEntry = this.getEmptyEntry();
-          this.showModal = false;
-          alert('Entry added successfully!');
+          this.ostc.push(response.data)
+          this.newEntry = this.getEmptyEntry()
+          this.showModal = false
+          alert('Entry added successfully!')
         })
         .catch(error => {
-          console.error('Error adding entry:', error.response ? error.response.data : error.message);
-        });
+          console.error('Error adding entry:', error.response ? error.response.data : error.message)
+        })
     },
-    // Method to open the update modal
-    openUpdateModal(entryNo) {
-      const entry = this.ostc.find(e => e.no === entryNo);
 
+    openUpdateModal(entryNo) {
+      const entry = this.ostc.find(e => e.no === entryNo)
       if (entry) {
-        this.updateEntry = { ...entry };
-        this.file = null;       // ✅ reset file
-        this.deleteMOV = false; // reset checkbox
-        this.isUpdateModalOpen = true;
+        this.updateEntry = { ...entry }
+        this.file = null
+        this.deleteMOV = false
+        this.isUpdateModalOpen = true
       }
     },
 
-    // Method to close the modal
     closeModal() {
-      this.isUpdateModalOpen = false;
-      this.updateEntry = this.getEmptyEntry();
-      this.file = null;        // ✅ reset
-      this.deleteMOV = false;
+      this.isUpdateModalOpen = false
+      this.updateEntry = this.getEmptyEntry()
+      this.file = null
+      this.deleteMOV = false
     },
 
     handleFileUpload(event) {
-      this.file = event.target.files[0];
+      this.file = event.target.files[0]
     },
-    // Method to handle the update process
-    async handleUpdate() {
 
-      // Client-side validation for required fields
-      const requiredFields = ['client', 'certification_no', 'kind_of_sample', 'weight','source_origin','destination','issued'];
+    async handleUpdate() {
+      const requiredFields = ['client', 'certification_no', 'kind_of_sample', 'weight', 'source_origin', 'destination', 'issued']
       for (const field of requiredFields) {
         if (!this.updateEntry[field]) {
-          alert(`The field "${field.replace(/_/g, ' ')}" is required.`);
-          return;
+          alert(`The field "${field.replace(/_/g, ' ')}" is required.`)
+          return
         }
       }
-      console.log(this.file)
 
       if (this.file && this.file.size > 5 * 1024 * 1024) {
-        alert('File size exceeds 5MB.');
-        return;
+        alert('File size exceeds 5MB.')
+        return
       }
 
-      if (this.file) {
-        // Validate file type
-        if (this.file.type !== 'application/pdf') {
-          alert('Only PDF files are allowed.');
-          return;
-      }}
-
-      // const formData = this.updateEntry;
-      const formData = new FormData();
-      formData.append('client', this.updateEntry.client);
-      formData.append('certification_no', this.updateEntry.certification_no);
-      formData.append('kind_of_sample', this.updateEntry.kind_of_sample);
-      formData.append('weight', this.updateEntry.weight);
-      formData.append('source_origin', this.updateEntry.source_origin);
-      formData.append('destination', this.updateEntry.destination);
-      formData.append('issued', this.updateEntry.issued);
-      formData.append('mmd_personnel', this.updateEntry.mmd_personnel);
-      if (this.updateEntry.received_ord) {
-        formData.append('received_ord', this.updateEntry.received_ord);
+      if (this.file && this.file.type !== 'application/pdf') {
+        alert('Only PDF files are allowed.')
+        return
       }
 
-      if (this.updateEntry.received_mmd) {
-        formData.append('received_mmd', this.updateEntry.received_mmd);
-      }
+      const formData = new FormData()
+      formData.append('client', this.updateEntry.client)
+      formData.append('updated_by', localStorage.getItem('userId'));
+      formData.append('certification_no', this.updateEntry.certification_no)
+      formData.append('kind_of_sample', this.updateEntry.kind_of_sample)
+      formData.append('weight', this.updateEntry.weight)
+      formData.append('source_origin', this.updateEntry.source_origin)
+      formData.append('destination', this.updateEntry.destination)
+      formData.append('issued', this.updateEntry.issued)
+      formData.append('mmd_personnel', this.updateEntry.mmd_personnel)
 
-      if (this.updateEntry.payment_date) {
-        formData.append('payment_date', this.updateEntry.payment_date);
-      }
+      if (this.updateEntry.received_ord) formData.append('received_ord', this.updateEntry.received_ord)
+      if (this.updateEntry.received_mmd) formData.append('received_mmd', this.updateEntry.received_mmd)
+      if (this.updateEntry.payment_date) formData.append('payment_date', this.updateEntry.payment_date)
+      if (this.updateEntry.sample_inspection) formData.append('sample_inspection', this.updateEntry.sample_inspection)
+      if (this.file) formData.append('MOVpdf', this.file)
+      if (this.deleteMOV) formData.append('clear_MOVpdf', '1')
 
-      if (this.updateEntry.sample_inspection) {
-        formData.append('sample_inspection', this.updateEntry.sample_inspection);
-      }
-
-      // ✅ If new file uploaded
-      if (this.file) {
-        formData.append('MOVpdf', this.file);
-      }
-
-      // ✅ If delete checkbox checked
-      if (this.deleteMOV) {
-        formData.append('clear_MOVpdf', '1');
-      }
-
-    axios.post(`${API_BASE_URL}/api/MonitoringOSTC/${this.updateEntry.no}`, formData)
+      axios.post(`${API_BASE_URL}/api/MonitoringOSTC/${this.updateEntry.no}`, formData)
         .then(response => {
-          const index = this.ostc.findIndex(entry => entry.no === this.updateEntry.no);
+          const index = this.ostc.findIndex(entry => entry.no === this.updateEntry.no)
           if (index !== -1) {
-            this.ostc[index] = response.data; // Directly assign the updated data to the entry in the array
+            this.ostc[index] = response.data
           }
 
-          this.file = null;        // ✅ reset file
-          this.deleteMOV = false;  // reset checkbox
-          this.closeModal(); // Close the modal after successful update
-
-          alert('Entry updated successfully!');
+          this.file = null
+          this.deleteMOV = false
+          this.closeModal()
+          alert('Entry updated successfully!')
         })
         .catch(error => {
-          console.error('Error adding entry:', error.response ? error.response.data : error.message);
-          
-        });
+          console.error('Error updating entry:', error.response ? error.response.data : error.message)
+        })
     },
 
-    
+    search() {},
 
-
-    search() {
-      // Implement search logic here
-    },
     sortByDate(key) {
       if (this.sortKey === key) {
-        this.sortOrder = this.sortOrder === 'asc' ? 'desc' : 'asc';
+        this.sortOrder = this.sortOrder === 'asc' ? 'desc' : 'asc'
       } else {
-        this.sortKey = key;
-        this.sortOrder = 'asc';
+        this.sortKey = key
+        this.sortOrder = 'asc'
       }
     },
+
     getFilteredAndSortedData() {
-      let filteredData = this.ostc;
+      let filteredData = [...this.ostc]
 
       if (this.searchQuery) {
-        const lowerCaseQuery = this.searchQuery.toLowerCase();
+        const lowerCaseQuery = this.searchQuery.toLowerCase()
         filteredData = filteredData.filter(entry =>
           Object.values(entry).some(value =>
             String(value).toLowerCase().includes(lowerCaseQuery)
           )
-        );
+        )
       }
 
       if (this.sortKey) {
         filteredData.sort((a, b) => {
-          const compareA = a[this.sortKey];
-          const compareB = b[this.sortKey];
-          if (compareA < compareB) return this.sortOrder === 'asc' ? -1 : 1;
-          if (compareA > compareB) return this.sortOrder === 'asc' ? 1 : -1;
-          return 0;
-        });
+          const compareA = a[this.sortKey]
+          const compareB = b[this.sortKey]
+          if (compareA < compareB) return this.sortOrder === 'asc' ? -1 : 1
+          if (compareA > compareB) return this.sortOrder === 'asc' ? 1 : -1
+          return 0
+        })
       }
 
-      return filteredData;
+      return filteredData
     },
 
     debounce(func, wait) {
-      return debounce(func, wait);
+      return debounce(func, wait)
     },
+
     openPDF(filePath) {
       if (!filePath) {
-        alert('No PDF uploaded.');
-        return;
+        alert('No PDF uploaded.')
+        return
       }
 
-      const cleanedPath = filePath.replace('public/', '');
-      const url = `${API_BASE_URL}/storage/${cleanedPath}`;
-      window.open(url, '_blank');
+      const cleanedPath = filePath.replace('public/', '')
+      const url = `${API_BASE_URL}/storage/${cleanedPath}`
+      window.open(url, '_blank')
     },
   },
+
   mounted() {
-    this.fetchOSTC();
-    console.log('userRole:', this.userRole);
-    console.log('isMMD:', this.isMMD);
+    this.fetchOSTC()
   }
-};
+}
 </script>
+
+<style scoped>
+.table {
+  flex: auto;
+  flex-direction: column;
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.scrollable {
+  margin: 15px;
+  box-shadow: 2px 3px 5px rgb(175, 175, 175);
+  max-height: 369px;
+  overflow-y: auto;
+}
+</style>

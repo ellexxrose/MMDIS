@@ -13,9 +13,11 @@
       <h1 class="text-4xl">Area Status Clearance</h1>
       <h2 class="text-2xl">Industrial Sand and Gravel</h2>
     </div>
-
+    <div class="mx-6 my-6">
+      <ISAGMap />
+    </div>
     <!-- Chart Section -->
-    <div class="flex w-full shadow-xl">
+    <div v-if="!isViewer" class="flex w-full shadow-xl">
       <!-- Left Content Section: Area Status Clearance -->
       <div class="flex flex-col bg-white text-gray-700 w-6/12 p-4 ">
         <!-- Bar Chart Section -->
@@ -25,14 +27,17 @@
       </div>
 
       <!-- Right Content Section: Pie Chart -->
-      <div class="flex flex-col bg-white text-gray-700 w-6/12 p-4">
+      <div v-if="!isViewer" class="flex flex-col bg-white text-gray-700 w-6/12 p-4">
         <div class="py-6 grid place-items-center">
-          <PieChart :provinceData="provinceData" />
+          <PieChart
+            :key="pieChartKey"
+            :provinceData="provinceData"
+          />
         </div>
       </div>
     </div>
     <!-- get the total sum of released from the latest year -->
-    <div class="flex bg-white justify-between pl-4">
+    <div v-if="!isViewer" class="flex bg-white justify-between pl-4">
       <h2 class="flex text-xl font-semibold">
         <template v-if="selectedReleasedYear">
           There are {{ totalSum }} total released Industrial Sand and Gravel for {{ selectedReleasedYear }}.
@@ -46,7 +51,7 @@
 
     <!-- Search and Add New Data Section -->
 
-    <div class="flex mt-8 justify-between">
+    <div v-if="!isViewer" class="flex mt-8 justify-between">
       <div class="flex w-2/5">
         <div class="rounded-l-lg content-center bg-blue-100 items-center pe-3 ml-5 ps-3 pointer-events-none">
             <svg class="w-8 h-8 text-gray-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20">
@@ -85,13 +90,17 @@
         </div>
       </div>
       <div class="flex content-center">
-        <button @click="downloadSummary" class="mr-4 bg-blue-400 hover:bg-blue-100 p-2 text-white rounded-lg">Download Summary</button>
-        <button v-if="!isMMD" @click="showModal = true" class="mr-4 bg-amber-400 hover:bg-amber-100 p-2 text-black rounded-lg">Add New Data</button>
+        <button v-if="!isReadOnly" @click="downloadSummary" class="mr-4 bg-blue-400 hover:bg-blue-100 p-2 text-white rounded-lg">Download Summary</button>
+        <button v-if="!isMMD && !isReadOnly" @click="showModal = true" class="mr-4 bg-amber-400 hover:bg-amber-100 p-2 text-black rounded-lg">Add New Data</button>
+          <input v-if="!isMMD && !isReadOnly" ref="excelFile" type="file" accept=".xlsx,.xls,.csv" class="hidden" @change="importExcel"/>
+          <button v-if="!isMMD && !isReadOnly" @click="$refs.excelFile.click()" class="mr-4 bg-green-600 hover:bg-green-500 p-2 text-white rounded-lg">
+            Import Excel
+          </button>
       </div>
     </div>
 
     <!-- Table Section -->
-    <div class="mt-8">
+    <div id="isagDetailsTable" class="mt-8 scroll-mt-6">
       <table class="w-full text-sm text-left rtl:text-right text-gray-500">
         <thead class="text-xs text-gray-700 uppercase bg-gray-50">
           <tr>
@@ -120,12 +129,22 @@
             <th scope="col" class="px-6 py-3">Status</th>
             <th scope="col" class="px-6 py-3">Remarks</th>
             <th scope="col" class="px-6 py-3 w-32 truncate">Supported Documents</th>
-            <th v-if="!isMMD" scope="col" class="px-6 py-3">Action</th>
+            <th v-if="!isMMD && !isReadOnly" scope="col" class="px-6 py-3">Action</th>
           </tr>
         </thead>
 
         <tbody>
-          <tr v-for="(isag, index) in filteredISAG" :key="index" class="bg-white border-b">
+            <tr
+              v-for="(isag, index) in filteredISAG"
+              :key="isag.id ?? index"
+              :id="`isag-row-${isag.id}`"
+              :class="[
+                'border-b transition-colors duration-500',
+                String(highlightedIsagId) === String(isag.id)
+                  ? 'highlighted-row'
+                  : 'bg-white'
+              ]"
+            >
             <td class="px-6 py-4">{{ index + 1 }}</td>
             <td class="px-6 py-4">{{ isag.name }}</td>
             <td class="px-6 py-4">{{ isag.area }}</td>
@@ -143,9 +162,13 @@
               <button @click="openPDF(isag.documents)" class="bg-white-500 text-white px-2 py-1 rounded">📄</button>
               <button @click="openPDF(isag.vsheet)" class="bg-yellow-500 text-black px-2 py-1 rounded">VSHEET</button>
             </td>
-            <td class="px-6 py-4 flex">
-              <button v-if="!isMMD"  @click="openUpdateModal(isag.id)" class="bg-grey-100 text-white px-2 py-1 rounded"><img src="../../assets/icons/edit.png" style="width: 25px;"></button>
-              <button v-if="!isMMD"  @click="deleteEntry(isag.id)" class="bg-grey-100 text-white px-2 py-1 rounded "><img src="../../assets/icons/remove.png" style="width: 20px;"></button>
+            <td v-if="!isMMD && !isReadOnly" class="px-6 py-4 flex">
+              <button @click="openUpdateModal(isag.id)" class="w-4 sm:w-5 md:w-6">
+                <img src="../../assets/icons/edit.png" style="width: 25px;">
+              </button>
+              <button @click="deleteEntry(isag.id)" class="w-4 sm:w-5 md:w-6">
+                <img src="../../assets/icons/remove.png" style="width: 20px;">
+              </button>
             </td>
           </tr>
         </tbody>
@@ -393,10 +416,12 @@ import MonthBarChart from '../../components/bymonth-barchart.vue';
 import PieChart from '../../components/byprovince-piechart.vue';
 import axios from 'axios';
 import debounce from 'lodash/debounce';
-import { API_BASE_URL } from '../../config'
+import { API_BASE_URL } from '../../config';
+import ISAGMap from './maps/ISAGMap.vue'
+
 
 export default {
-  components: { Header, UserBtn, MonthBarChart, PieChart },
+  components: { Header, UserBtn, MonthBarChart, PieChart,  ISAGMap},
   data() {
     return {
     isag: [],
@@ -414,12 +439,26 @@ export default {
     attachmentCleared2: false,
     attachmentCleared3: false,
     selectedReleasedYear: '',
+    highlightedIsagId: null,
 
   };
   },
 
   computed: {
-    
+    isViewer() {
+      return (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+        .trim()
+        .toLowerCase() === 'asviewer'
+    },
+    isCrossViewer() {
+      const own = (localStorage.getItem('section') || '').toLowerCase()
+      const allowed = JSON.parse(localStorage.getItem('allowed_sections') || '[]')
+      return allowed.includes('mlss') && own !== 'mlss'
+    },
+
+    isReadOnly() {
+      return this.isViewer || this.isCrossViewer
+    },
     filteredISAG() {
       return this.getFilteredAndSortedData();
     },
@@ -477,29 +516,120 @@ export default {
     provinceData() {
       const provinceTotals = {};
 
-      if (!this.activeReleasedYear) return provinceTotals;
-
       this.isag.forEach(item => {
         if (!item.released) return;
 
         const releaseDate = new Date(item.released);
-        if (releaseDate.getFullYear() === this.activeReleasedYear) {
-          if (!provinceTotals[item.province]) {
-            provinceTotals[item.province] = 0;
-          }
-          provinceTotals[item.province]++;
+
+        // Ignore invalid released dates.
+        if (isNaN(releaseDate.getTime())) return;
+
+        // Apply year filtering only when a specific year is selected.
+        // When "All" is selected, all released records are counted.
+        if (
+          this.selectedReleasedYear &&
+          releaseDate.getFullYear() !== Number(this.selectedReleasedYear)
+        ) {
+          return;
         }
+
+        const cityMunicipality = String(item.city_municipality || '')
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '');
+
+        const province = String(item.province || 'UNKNOWN')
+          .trim()
+          .toUpperCase();
+
+        const isCagayanDeOro =
+          cityMunicipality.includes('cagayandeoro') ||
+          cityMunicipality === 'cdo';
+
+        const chartLabel = isCagayanDeOro
+          ? 'CAGAYAN DE ORO CITY'
+          : province;
+
+        provinceTotals[chartLabel] =
+          (provinceTotals[chartLabel] || 0) + 1;
       });
 
       return provinceTotals;
     },
-  year() {
-    return new Date().getFullYear();
-  },
+
+    pieChartKey() {
+      return JSON.stringify(this.provinceData);
+    },
+
+    year() {
+      return new Date().getFullYear();
+    },
 
   },
 
   methods: {
+      highlightIsagRow(event) {
+        this.highlightedIsagId = String(event.detail.mmdisId)
+
+        document
+          .getElementById('isagDetailsTable')
+          ?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'start',
+          })
+
+        setTimeout(() => {
+          this.highlightedIsagId = null
+        }, 3000)
+      },
+      async importExcel(event) {
+      const file = event.target.files[0]
+
+      if (!file) return
+
+      const allowedTypes = [
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.ms-excel',
+        'text/csv'
+      ]
+
+      const validExtension = /\.(xlsx|xls|csv)$/i.test(file.name)
+
+      if (!allowedTypes.includes(file.type) && !validExtension) {
+        alert('Please upload a valid Excel or CSV file.')
+        event.target.value = ''
+        return
+      }
+
+      const formData = new FormData()
+      formData.append('file', file)
+
+    try {
+      const response = await axios.post(`${API_BASE_URL}/api/isag/import`, formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      })
+
+      console.log('Import response:', response.data)
+
+      let message = response.data.message || 'Excel imported successfully.'
+
+      if (response.data.errors && response.data.errors.length) {
+        message += '\n\nFailed rows:\n' + response.data.errors
+          .map(err => `Row ${err.row}: ${err.errors.join(', ')}`)
+          .join('\n')
+      }
+
+      alert(message)
+      this.fetchISAG()
+    } catch (error) {
+      console.error('Error importing Excel:', error.response?.data || error)
+      alert(error.response?.data?.message || 'Failed to import Excel file.')
+    } finally {
+      event.target.value = ''
+    }
+    },
 
     formatDate(dateString) {
     const date = new Date(dateString);
@@ -562,13 +692,38 @@ export default {
     },
 
     fetchISAG() {
-      axios.get(`${API_BASE_URL}/api/isag`)
-        .then(response => {
-          this.isag = response.data;
+      const userRole = (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+        .trim()
+        .toLowerCase()
+
+      const approvedType = (localStorage.getItem('approved_application_type') || '')
+        .trim()
+        .toLowerCase()
+
+      const approvedName = (localStorage.getItem('approved_applicant_name') || '').trim()
+
+      if (userRole === 'asviewer' && approvedType === 'isag' && approvedName) {
+        axios.get(`${API_BASE_URL}/api/isag`, {
+          params: {
+            viewer: 1,
+            name: approvedName
+          }
         })
-        .catch(error => {
-          console.error('Error fetching ISAG:', error);
-        });
+          .then(response => {
+            this.isag = response.data
+          })
+          .catch(error => {
+            console.error('Error fetching viewer ISAG:', error)
+          })
+      } else {
+        axios.get(`${API_BASE_URL}/api/isag`)
+          .then(response => {
+            this.isag = response.data
+          })
+          .catch(error => {
+            console.error('Error fetching ISAG:', error)
+          })
+      }
     },
 
     openPDF(pdfPath) {
@@ -602,6 +757,7 @@ export default {
 
       const formData = new FormData();
       formData.append('name', this.newEntry.name);
+      formData.append('user_id', localStorage.getItem('userId'));
       formData.append('area', this.newEntry.area);
       formData.append('province', this.newEntry.province);
       formData.append('city_municipality', this.newEntry.city_municipality);
@@ -786,6 +942,7 @@ export default {
       // Prepare form data for the update
       const formData = new FormData();
       formData.append('name', this.updateEntry.name);
+      formData.append('user_id', localStorage.getItem('userId'));
       formData.append('area', this.updateEntry.area);
       formData.append('province', this.updateEntry.province);
       formData.append('city_municipality', this.updateEntry.city_municipality);
@@ -838,6 +995,23 @@ export default {
     this.fetchISAG();
     console.log('userRole:', this.userRole);
     console.log('isMMD:', this.isMMD);
+      window.addEventListener(
+    'isag-more-info',
+    this.highlightIsagRow
+  );
   },
+  beforeUnmount() {
+  window.removeEventListener(
+    'isag-more-info',
+    this.highlightIsagRow
+  )
+},
 };
 </script>
+<style scoped>
+.highlighted-row {
+  background-color: #fef08a !important;
+  outline: 3px solid #f59e0b;
+  outline-offset: -3px;
+}
+</style>

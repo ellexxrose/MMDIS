@@ -1,3 +1,4 @@
+<!-- MLSS DASHBOARD -->
 <template>
   <div>
     <!-- Header and User Button Section -->
@@ -6,6 +7,27 @@
       <UserBtn />
     </div>
 
+    <div class="flex justify-end items-center mt-5 px-4">
+      <label class="mr-2 text-sm font-medium text-gray-700">
+        Released Year:
+      </label>
+
+      <select
+        v-model="selectedReleasedYear"
+        class="p-3 text-sm text-gray-900 border border-gray-300 rounded-lg bg-gray-50 focus:ring-blue-500 focus:border-blue-500"
+      >
+        <option value="">All</option>
+
+        <option
+          v-for="year in availableReleasedYears"
+          :key="year"
+          :value="year"
+        >
+          {{ year }}
+        </option>
+      </select>
+    </div>
+    
     <!-- Chart Section -->
     <div class="flex w-full shadow-xl" style="margin-top: 20px ;">
       <!-- Left Content Section: Area Status Clearance -->
@@ -19,7 +41,10 @@
       <!-- Right Content Section: Pie Chart -->
       <div class="flex flex-col bg-white text-gray-700 w-6/12 p-2">
         <div class="py-6 grid place-items-center w-full">
-          <PieChart :provinceData="combinedProvinceData" />
+          <PieChart
+            :key="pieChartKey"
+            :provinceData="combinedProvinceData"
+          />
         </div>
       </div>
     </div>
@@ -27,7 +52,15 @@
     <div class="flex bg-white justify-between items-start px-4 py-3">
       <div>
         <h2 class="text-xl font-semibold">
-          There are {{ overallTotalSum }} total released Area Status Clearance for {{ activeReleasedYear || 'N/A' }}.
+          <template v-if="selectedReleasedYear">
+            There are {{ overallTotalSum }} total released Area Status Clearance
+            for {{ selectedReleasedYear }}.
+          </template>
+
+          <template v-else>
+            There are {{ overallTotalSum }} total released Area Status Clearance
+            for All Years.
+          </template>
         </h2>
 
         <div class="flex flex-wrap gap-3 mt-3 text-sm font-medium">
@@ -48,7 +81,56 @@
 
     <div class="mt-8">
       <!-- Interactive Buttons and Dropdowns Section -->
+      
+        <div class="w-full max-w-3xl mb-8">
+          <div class="flex items-center">
+            <div class="rounded-l-lg bg-blue-100 px-3 py-4 pointer-events-none">
+              <svg class="w-5 h-5 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20">
+                <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 19-4-4m0-7A7 7 0 1 1 1 8a7 7 0 0 1 14 0Z" />
+              </svg>
+            </div>
+            <input
+              v-model="searchQuery"
+              type="search"
+              class="block w-full p-4 text-sm text-gray-900 border border-gray-300 rounded-r-lg bg-gray-50 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="Search company/client name across CSAG, ISAG, MQUARRY, and MOEP Validation..."
+            />
+          </div>
+
+          <div v-if="searchQuery.trim()" class="mt-4 bg-gray-50 border rounded-lg shadow-sm max-h-96 overflow-y-auto">
+            <div v-if="filteredApplications.length === 0" class="p-4 text-gray-600 text-sm">
+              No matching applications found.
+            </div>
+
+            <div v-else class="divide-y">
+              <button
+                v-for="(item, index) in filteredApplications"
+                :key="index"
+                @click="navigateTo(item.route)"
+                class="w-full text-left px-4 py-3 hover:bg-amber-100 transition"
+              >
+                <div class="font-semibold text-green-800">{{ item.name }}</div>
+                <div class="text-sm text-gray-600">{{ item.section }}</div>
+                <div v-if="item.extra" class="text-xs text-gray-500">{{ item.extra }}</div>
+              </button>
+            </div>
+          </div>
+        </div>
+      
       <div class="flex flex-col relative bg-white items-center p-8 mt-4 w-full">
+  
+        <div class="w-full flex justify-center mb-8">
+          <button
+            @click="!isCrossViewer && goToViewerRequests()"
+            :disabled="isCrossViewer"
+            class="bg-green-800 hover:bg-green-700 text-white font-bold px-6 py-3 rounded-lg shadow disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Viewer Access Requests
+          </button>
+        </div>
+
+
+
         <div class="grid grid-cols-2 gap-8">
           <!-- Area Status Clearance Dropdown -->
           <div>
@@ -61,15 +143,23 @@
               Area Status Clearance
               <img class="w-4" src="../../assets/icons/drop-down.png" alt="dropdown-icon">
             </button>
-            <div v-if="isDropdownASC" id="area-status-dropdown" class="mt-2 w-64 rounded-lg z-10 bg-amber-400 shadow-lg">
-              <a
-                v-for="(item, index) in areaStatusItems"
-                :key="index"
-                @click="openPDF(item.pdfUrl)"
-                class="block px-4 py-2 text-sm text-gray-700 hover:bg-amber-100"
+            <div
+              v-if="isDropdownASC"
+              id="area-status-dropdown"
+              class="mt-2 w-64 rounded-lg bg-amber-400 shadow-lg"
+            >
+              <button
+                v-for="item in areaStatusItems"
+                :key="item.case"
+                type="button"
+                :disabled="isCrossViewer"
+                class="block w-full text-left px-4 py-2 text-sm text-gray-700
+                      hover:bg-amber-100 disabled:opacity-50
+                      disabled:cursor-not-allowed"
+                @click="openASC(item.case)"
               >
                 {{ item.label }}
-              </a>
+              </button>
             </div>
           </div>
 
@@ -124,8 +214,16 @@
             </div>
           </div>
         </div>
+
+
       </div>
     </div>
+
+    <ASCForm
+      v-if="showASCModal"
+      :case-type="selectedCaseType"
+      @close="closeASCModal"
+    />
   </div>
 </template>
 
@@ -138,9 +236,11 @@ import pdf from '../../components/MLSS/pdf-generator-btn.vue';
 import axios from 'axios';
 import router from '../../router';
 import { API_BASE_URL } from '../../config'
+import ASCForm from "./ASC/ASCForm.vue";
 
 export default {
   components: {
+    ASCForm,
     Header,
     UserBtn,
     MonthBarChart,
@@ -151,21 +251,64 @@ export default {
     return {
       isDropdownASC: false,
       isDropdownDatabase: false,
+      selectedReleasedYear: '',
+      searchQuery: '',
       isDropdownASCNew: false,
+      showASCModal: false,
+      selectedCaseType: "",
       areaStatusItems: [
-        { label: 'C1: New No Conflict', pdfUrl: 'ASCpdf/CASE 1 - final copy.pdf' },
-        { label: 'C2: Amendment', pdfUrl: 'ASCpdf/CASE 2 - final copy.pdf' },
-        { label: 'C3.1: CSAG Expansion', pdfUrl: 'ASCpdf/CASE 3.1 - CSAG copy.pdf' },
-        { label: 'C3.1: QUARRY Expansion', pdfUrl: 'ASCpdf/CASE 3.1 - QUARRY copy.pdf' },
-        { label: 'C3.2: Reduction', pdfUrl: 'ASCpdf/CASE 3.2 - final copy.pdf' },
-        { label: 'C4: Downgrade/Upgrade', pdfUrl: 'ASCpdf/CASE 4 - final copy.pdf' },
-        { label: 'C5: Change Name', pdfUrl: 'ASCpdf/CASE 5 - final copy.pdf' },
-        { label: 'C6: Change Barangay Location', pdfUrl: 'ASCpdf/CASE 6 - final copy.pdf' },
-        { label: 'C7: Within No-Go-Zone SAFDZ ARC', pdfUrl: 'ASCpdf/CASE 7 - final copy.pdf' },
-        { label: 'C8: Conflict Denied', pdfUrl: 'ASCpdf/CASE 8 - final copy.pdf' },
-        { label: 'C9: Not Conforming along River', pdfUrl: 'ASCpdf/CASE 9 - final copy.pdf' },
-        { label: 'C10: Inconsistent Tie Line', pdfUrl: 'ASCpdf/CASE 10 - final copy.pdf' },
-        { label: 'C11: Inconsistent Tie Line', pdfUrl: 'ASCpdf/CASE 11 - final copy.pdf' },
+        {
+          case: "C1",
+          label: "C1: New No Conflict"
+        },
+        {
+          case: "C2",
+          label: "C2: Amendment"
+        },
+        {
+          case: "C3_1_CSAG",
+          label: "C3.1: CSAG Expansion"
+        },
+        {
+          case: "C3_1_QUARRY",
+          label: "C3.1: Quarry Expansion"
+        },
+        {
+          case: "C3_2",
+          label: "C3.2: Reduction"
+        },
+        {
+          case: "C4",
+          label: "C4: Downgrade/Upgrade"
+        },
+        {
+          case: "C5",
+          label: "C5: Change Name"
+        },
+        {
+          case: "C6",
+          label: "C6: Change Barangay Location"
+        },
+        {
+          case: "C7",
+          label: "C7: Within No-Go-Zone SAFDZ/ARC"
+        },
+        {
+          case: "C8",
+          label: "C8: Conflict Denied"
+        },
+        {
+          case: "C9",
+          label: "C9: Not Conforming Along River"
+        },
+        {
+          case: "C10",
+          label: "C10: Inconsistent Tie Line"
+        },
+        {
+          case: "C11",
+          label: "C11: Verify Correct Form Name"
+        }
       ],
       areaStatusNewItems: [
         { label: 'CSAG', route: '/mlss/CSAG' },
@@ -175,9 +318,303 @@ export default {
       csag: [],
       isag: [],
       quarry: [],
+      moep: [],
+      
+
     };
   },
   computed: {
+    availableReleasedYears() {
+      const years = [
+        ...this.csag,
+        ...this.isag,
+        ...this.quarry
+      ]
+        .filter(item => {
+          if (!item.released) return false;
+
+          const date = new Date(item.released);
+          return !isNaN(date.getTime());
+        })
+        .map(item => new Date(item.released).getFullYear());
+
+      return [...new Set(years)].sort((a, b) => b - a);
+    },
+    isCrossViewer() {
+      const own = (localStorage.getItem('section') || '').toLowerCase()
+      const allowed = JSON.parse(localStorage.getItem('allowed_sections') || '[]')
+      return allowed.includes('mlss') && own !== 'mlss'
+    },
+
+    filteredApplications() {
+      const query = this.searchQuery
+        .trim()
+        .toLowerCase()
+
+      if (!query) return []
+
+      /*
+      |--------------------------------------------------------------------------
+      | SEARCH TERMS
+      |--------------------------------------------------------------------------
+      | Splitting the query allows searches such as:
+      |
+      |   Carmen Cagayan
+      |   Opol Misamis
+      |   Tagoloan Baluarte
+      |--------------------------------------------------------------------------
+      */
+
+      const searchTerms = query
+        .split(/\s+/)
+        .filter(Boolean)
+
+      /*
+      |--------------------------------------------------------------------------
+      | SEARCH HELPER
+      |--------------------------------------------------------------------------
+      */
+
+      const matchesSearch = (values = []) => {
+        const searchableText = values
+          .filter(
+            value =>
+              value !== null &&
+              value !== undefined
+          )
+          .map(value =>
+            String(value)
+              .trim()
+              .toLowerCase()
+          )
+          .join(' ')
+
+        return searchTerms.every(term =>
+          searchableText.includes(term)
+        )
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | LOCATION DISPLAY HELPER
+      |--------------------------------------------------------------------------
+      */
+
+      const getLocation = (item) => {
+        const sitio =
+          item.sitio ||
+          item.sitio_purok ||
+          ''
+
+        const barangay =
+          item.barangay ||
+          item.brgy ||
+          ''
+
+        const city =
+          item.city_municipality ||
+          item.cityMunicipality ||
+          item.city ||
+          item.municipality ||
+          ''
+
+        const province =
+          item.province ||
+          ''
+
+        return [
+          sitio,
+          barangay,
+          city,
+          province
+        ]
+          .filter(value => value)
+          .join(', ')
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | CSAG
+      |--------------------------------------------------------------------------
+      */
+
+      const csagMatches = this.csag
+        .filter(item =>
+          matchesSearch([
+            item.name,
+
+            // LOCATION
+            item.sitio,
+            item.sitio_purok,
+            item.barangay,
+            item.brgy,
+            item.city_municipality,
+            item.cityMunicipality,
+            item.city,
+            item.municipality,
+            item.province
+          ])
+        )
+        .map(item => ({
+          section: 'CSAG',
+
+          name:
+            item.name ||
+            'Unnamed Record',
+
+          route:
+            '/mlss/CSAG',
+
+          extra:
+            getLocation(item)
+        }))
+
+      /*
+      |--------------------------------------------------------------------------
+      | ISAG
+      |--------------------------------------------------------------------------
+      */
+
+      const isagMatches = this.isag
+        .filter(item =>
+          matchesSearch([
+            item.name,
+
+            // LOCATION
+            item.sitio,
+            item.sitio_purok,
+            item.barangay,
+            item.brgy,
+            item.city_municipality,
+            item.cityMunicipality,
+            item.city,
+            item.municipality,
+            item.province
+          ])
+        )
+        .map(item => ({
+          section: 'ISAG',
+
+          name:
+            item.name ||
+            'Unnamed Record',
+
+          route:
+            '/mlss/ISAG',
+
+          extra:
+            getLocation(item)
+        }))
+
+      /*
+      |--------------------------------------------------------------------------
+      | MQUARRY
+      |--------------------------------------------------------------------------
+      */
+
+      const quarryMatches = this.quarry
+        .filter(item =>
+          matchesSearch([
+            item.name,
+
+            // LOCATION
+            item.sitio,
+            item.sitio_purok,
+            item.barangay,
+            item.brgy,
+            item.city_municipality,
+            item.cityMunicipality,
+            item.city,
+            item.municipality,
+            item.province
+          ])
+        )
+        .map(item => ({
+          section:
+            'MQUARRY',
+
+          name:
+            item.name ||
+            'Unnamed Record',
+
+          route:
+            '/mlss/MQUARRY',
+
+          extra:
+            getLocation(item)
+        }))
+
+      /*
+      |--------------------------------------------------------------------------
+      | MOEP VALIDATION
+      |--------------------------------------------------------------------------
+      */
+
+      const moepMatches = this.moep
+        .filter(item =>
+          matchesSearch([
+            item.applicant,
+            item.moep_no,
+            item.permit_no,
+
+            // LOCATION
+            item.sitio,
+            item.sitio_purok,
+            item.barangay,
+            item.brgy,
+            item.city_municipality,
+            item.cityMunicipality,
+            item.city,
+            item.municipality,
+            item.province
+          ])
+        )
+        .map(item => {
+
+          const permitInfo = [
+            item.moep_no,
+            item.permit_no
+          ]
+            .filter(Boolean)
+            .join(' | ')
+
+          const location =
+            getLocation(item)
+
+          return {
+            section:
+              'MOEP Validation',
+
+            name:
+              item.applicant ||
+              'Unnamed Record',
+
+            route:
+              '/mlss/MOEPV',
+
+            extra: [
+              permitInfo,
+              location
+            ]
+              .filter(Boolean)
+              .join(' — ')
+          }
+        })
+
+      /*
+      |--------------------------------------------------------------------------
+      | COMBINE RESULTS
+      |--------------------------------------------------------------------------
+      */
+
+      return [
+        ...csagMatches,
+        ...isagMatches,
+        ...quarryMatches,
+        ...moepMatches
+      ]
+    },
+
     csagTotals() {
       return this.calculateTotals(this.csag);
     },
@@ -224,12 +661,11 @@ export default {
     overallTotalSum() {
       return this.csagTotalSum + this.isagTotalSum + this.quarryTotalSum;
     },
-    activeReleasedYear() {
-      const allYears = [...this.csag, ...this.isag, ...this.quarry]
-        .filter(item => item.released && !isNaN(new Date(item.released).getTime()))
-        .map(item => new Date(item.released).getFullYear());
 
-      return allYears.length ? Math.max(...allYears) : null;
+    activeReleasedYear() {
+      return this.selectedReleasedYear
+        ? Number(this.selectedReleasedYear)
+        : null;
     },
 
     combinedMonthlyTotals() {
@@ -247,46 +683,140 @@ export default {
     combinedProvinceData() {
       const combinedData = {};
 
-      [this.csagProvinceData, this.isagProvinceData, this.quarryProvinceData].forEach(provinceData => {
+      [
+        this.csagProvinceData,
+        this.isagProvinceData,
+        this.quarryProvinceData
+      ].forEach(provinceData => {
         Object.keys(provinceData).forEach(province => {
-          if (!combinedData[province]) {
-            combinedData[province] = 0;
-          }
-          combinedData[province] += provinceData[province];
+          combinedData[province] =
+            (combinedData[province] || 0) + provinceData[province];
         });
       });
 
       return combinedData;
     },
+
+    pieChartKey() {
+      return `${this.activeReleasedYear}-${JSON.stringify(
+        this.combinedProvinceData
+      )}`;
+    },
+
+
   },
+
+  watch: {
+  "$route.query.openASC": {
+    immediate: true,
+
+    handler(caseType) {
+      if (caseType) {
+        this.openASC(String(caseType));
+      }
+    }
+  }
+  },
+
   methods: {
+    
+    openASC(caseType) {
+      this.selectedCaseType = caseType;
+      this.showASCModal = true;
+      this.isDropdownASC = false;
+
+      document.body.style.overflow = "hidden";
+    },
+
+    closeASCModal() {
+      this.showASCModal = false;
+      this.selectedCaseType = "";
+      document.body.style.overflow = "";
+
+      if (this.$route.query.openASC) {
+        const query = { ...this.$route.query };
+        delete query.openASC;
+
+        this.$router.replace({
+          path: this.$route.path,
+          query
+        });
+      }
+    },
+
+    fetchMOEP() {
+      this.fetchData('MOEP', 'moep');
+    },
+    goToViewerRequests() {
+      router.push('/mlss/viewer-access-requests');
+    },
+
     calculateTotals(dataset) {
-      if (!Array.isArray(dataset) || dataset.length === 0 || !this.activeReleasedYear) {
-        return { totalSum: 0, monthlyData: Array(12).fill(0), provinceTotals: {} };
+      if (!Array.isArray(dataset) || dataset.length === 0) {
+        return {
+          totalSum: 0,
+          monthlyData: Array(12).fill(0),
+          provinceTotals: {}
+        };
       }
 
       const monthlyData = Array(12).fill(0);
       const provinceTotals = {};
       let totalSum = 0;
 
-      dataset
-        .filter(item => item.released && !isNaN(new Date(item.released).getTime()))
-        .forEach(item => {
-          const releaseDate = new Date(item.released);
+      dataset.forEach(item => {
+        if (!item.released) return;
 
-          if (releaseDate.getFullYear() === this.activeReleasedYear) {
-            totalSum++;
-            monthlyData[releaseDate.getMonth()]++;
+        const releaseDate = new Date(item.released);
 
-            if (!provinceTotals[item.province]) {
-              provinceTotals[item.province] = 0;
-            }
-            provinceTotals[item.province]++;
-          }
-        });
+        if (isNaN(releaseDate.getTime())) return;
 
-      return { totalSum, monthlyData, provinceTotals };
+        const releaseYear = releaseDate.getFullYear();
+
+        // Apply the year filter only when a year is selected.
+        if (
+          this.selectedReleasedYear &&
+          releaseYear !== Number(this.selectedReleasedYear)
+        ) {
+          return;
+        }
+
+        totalSum++;
+        monthlyData[releaseDate.getMonth()]++;
+
+        const cityMunicipality = String(
+          item.city_municipality ||
+          item.cityMunicipality ||
+          item.city ||
+          ''
+        )
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '');
+
+        const province = String(item.province || 'UNKNOWN')
+          .trim()
+          .toUpperCase();
+
+        const isCagayanDeOro =
+          cityMunicipality.includes('cagayandeoro') ||
+          cityMunicipality === 'cdo';
+
+        const chartLabel = isCagayanDeOro
+          ? 'CAGAYAN DE ORO CITY'
+          : province;
+
+        provinceTotals[chartLabel] =
+          (provinceTotals[chartLabel] || 0) + 1;
+      });
+
+      return {
+        totalSum,
+        monthlyData,
+        provinceTotals
+      };
     },
+
     toggleDropdown(dropdown) {
       this[dropdown] = !this[dropdown];
     },
@@ -325,6 +855,7 @@ export default {
     this.fetchCSAG();
     this.fetchISAG();
     this.fetchQUARRY();
+    this.fetchMOEP();
   },
 };
 </script>

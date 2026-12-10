@@ -13,7 +13,7 @@
     </div>
 
     <!-- Search and Add New Data Section -->
-    <div class="flex mt-8 justify-between">
+    <div v-if="!isViewer" class="flex mt-8 justify-between">
       <div class="flex w-2/5">
         <div class="rounded-l-lg content-center bg-blue-100 items-center pe-3 ml-5 ps-3 pointer-events-none">
             <svg class="w-8 h-8 text-gray-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20">
@@ -28,7 +28,11 @@
         </div>
       </div>
       <div class="content-center">
-        <button v-if="!isMMD" @click="showModal = true" class="mr-4 bg-green-900 p-2 text-white font-bold rounded-lg">Add New Data</button>
+        <button  v-if="!isReadOnly" @click="showModal = true" class="mr-4 bg-green-900 p-2 text-white font-bold rounded-lg">Add New Data</button>
+        <input  v-if="!isReadOnly" ref="excelFile" type="file" accept=".xlsx,.xls,.csv" class="hidden" @change="importExcel"/>
+        <button v-if="!isReadOnly" @click="$refs.excelFile.click()" class="mr-4 bg-green-600 hover:bg-green-500 p-2 text-white rounded-lg">
+          Import Excel
+        </button>
       </div>
     </div>
 
@@ -56,7 +60,7 @@
               </span>
             </th>
             <th scope="col" class="px-6 py-3">Report</th>
-            <th v-if="!isMMD" scope="col" class="px-12 py-5 text-center">Action</th>
+            <th v-if="!isMMD && !isViewer && !isReadOnly" scope="col" class="px-12 py-5 text-center">Action</th>
           </tr>
           
         </thead>
@@ -72,8 +76,9 @@
               <button @click="openPDF(moep.reportPDF)" class="bg-red-500 text-white px-2 py-1 rounded">View</button>
             </td>
             <td class="px-6 py-4 flex justify-center">
-              <button v-if="!isMMD" @click="openUpdateModal(moep.id)" class="bg-grey-100 text-white px-2 py-1 rounded"><img src="../../assets/icons/edit.png" style="width: 25px;"></button>
-              <button v-if="!isMMD" @click="deleteEntry(moep.id)" class="bg-grey-100 text-white px-2 py-1 rounded "><img src="../../assets/icons/remove.png" style="width: 20px;"></button>
+              <button v-if="!isMMD && !isViewer  && !isReadOnly" @click="openUpdateModal(moep.id)" class="bg-grey-100 text-white px-2 py-1 rounded"><img src="../../assets/icons/edit.png" style="width: 25px;"></button>
+              <button v-if="!isMMD && !isViewer  && !isReadOnly" @click="deleteEntry(moep.id)" class="bg-grey-100 text-white px-2 py-1 rounded "><img src="../../assets/icons/remove.png" style="width: 20px;"></button>
+
             </td>
           </tr>
         </tbody>
@@ -234,6 +239,21 @@ export default {
     };
   },
   computed: {
+    isViewer() {
+      return (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+        .trim()
+        .toLowerCase() === 'asviewer'
+    },
+
+    isCrossViewer() {
+      const own = (localStorage.getItem('section') || '').toLowerCase()
+      const allowed = JSON.parse(localStorage.getItem('allowed_sections') || '[]')
+      return allowed.includes('mlss') && own !== 'mlss'
+    },
+
+    isReadOnly() {
+      return this.isViewer || this.isCrossViewer
+    },
     filteredMOEP() {
       return this.getFilteredAndSortedData();
     },
@@ -243,6 +263,54 @@ export default {
     },
   },
   methods: {
+    async importExcel(event) {
+      const file = event.target.files[0]
+
+      if (!file) return
+
+      const allowedTypes = [
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.ms-excel',
+        'text/csv'
+      ]
+
+      const validExtension = /\.(xlsx|xls|csv)$/i.test(file.name)
+
+      if (!allowedTypes.includes(file.type) && !validExtension) {
+        alert('Please upload a valid Excel or CSV file.')
+        event.target.value = ''
+        return
+      }
+
+      const formData = new FormData()
+      formData.append('file', file)
+
+      try {
+        const response = await axios.post(`${API_BASE_URL}/api/MOEP/import`, formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data'
+          }
+        })
+
+        console.log('Import response:', response.data)
+
+        let message = response.data.message || 'Excel imported successfully.'
+
+        if (response.data.errors && response.data.errors.length) {
+          message += '\n\nFailed rows:\n' + response.data.errors
+            .map(err => `Row ${err.row}: ${err.errors.join(', ')}`)
+            .join('\n')
+        }
+
+        alert(message)
+        this.fetchMOEP()
+      } catch (error) {
+        console.error('Error importing Excel:', error.response?.data || error)
+        alert(error.response?.data?.message || 'Failed to import Excel file.')
+      } finally {
+        event.target.value = ''
+      }
+    },
     getEmptyEntry() {
       return {
         applicant: '',
@@ -256,7 +324,7 @@ export default {
     formatInput(value) {
       return value ? value.toUpperCase() : '';
     },
-    updateEntry(field, value) {
+    updateField(field, value) {
       this.newEntry[field] = value.toUpperCase();
     },
 
@@ -288,6 +356,7 @@ export default {
 
       const formData = new FormData();
       formData.append('applicant', this.newEntry.applicant);
+      formData.append('user_id', localStorage.getItem('userId'));
       formData.append('moep_no', this.newEntry.moep_no);
       formData.append('permit_no', this.newEntry.permit_no);
       formData.append('issued', this.newEntry.issued);
@@ -401,6 +470,7 @@ export default {
 
       const formData = new FormData();
       formData.append('applicant', this.updateEntry.applicant);
+      formData.append('user_id', localStorage.getItem('userId'));
       formData.append('moep_no', this.updateEntry.moep_no);
       formData.append('permit_no', this.updateEntry.permit_no);
       formData.append('issued', this.updateEntry.issued);

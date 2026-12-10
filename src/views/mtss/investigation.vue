@@ -13,7 +13,7 @@
 
 
     <!-- Chart Section -->
-    <div class="flex w-full shadow-xl mt-2">
+    <div v-if="!isViewer" class="flex w-full shadow-xl mt-2">
       <!-- Left Content Section: Area Status Clearance -->
       <div class="flex flex-col bg-white text-gray-700 w-6/12 pl-8 ">
         <!-- Bar Chart Section -->
@@ -35,14 +35,14 @@
     </div>
 
     <!-- Total Sum Section -->
-    <div class="flex bg-white justify-between pl-4 pt-4">
+    <div v-if="!isViewer" class="flex bg-white justify-between pl-4 pt-4">
       <h2 class="flex text-xl font-semibold">
         There are {{ totalSum }} total sum of released Investigation Reports.
       </h2>
     </div>
 
     <!-- Search and Add New Data Section -->
-    <div class="flex mt-8 justify-between">
+    <div v-if="!isViewer" class="flex mt-8 justify-between">
       <div class="flex w-2/5">
         <div class="rounded-l-lg content-center bg-blue-100 items-center pe-3 ml-5 ps-3 pointer-events-none">
             <svg class="w-8 h-8 text-gray-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20">
@@ -57,15 +57,16 @@
         </div>
       </div>
 
-      <div class="flex content-center gap-3">
+      <div v-if="!isViewer" class="flex content-center gap-3">
         <button 
+            v-if="!isReadOnly"
             @click="downloadSummary" 
             class="bg-blue-400 hover:bg-blue-100 h-12 px-4 text-white rounded-lg">
             Download Summary
         </button>
 
         <button 
-            v-if="!isMMD" 
+            v-if="!isReadOnly"
             @click="showModal = true" 
             class="bg-amber-400 hover:bg-amber-100 h-12 px-4 text-black rounded-lg">
             Add New Data
@@ -121,7 +122,7 @@
             <th class="px-2 py-2 w-32 truncate">Remarks</th>
             <th class="px-2 py-2 w-32 truncate">Historical Data</th>
             <th class="px-2 py-2 w-32 text-center">Proof of MOV Uploaded</th>
-            <th class="px-2 py-2 w-32 text-center">Action</th>
+            <th v-if="!isReadOnly" class="px-2 py-2 w-32 text-center">Action</th>
           </tr>
         </thead>
 
@@ -149,11 +150,11 @@
             <td class="px-2 py-2 w-32 text-center">
               <button @click="openPDF(entry.MOVpdf)" class="bg-red-500 text-white px-2 py-1 rounded">View</button>
             </td>
-            <td class="px-2 py-2 flex justify-center w-32 space-x-1">
+            <td v-if="!isViewer" class="px-2 py-2 flex justify-center w-32 space-x-1">
               
               <button @click="openLink(entry.coordinates)" class="rounded"><img src="../../assets/icons/map.png" class="w-6"></button>
-              <button v-if="!isMMD" @click="openUpdateModal(entry.ID)" class="rounded"><img src="../../assets/icons/edit.png" class="w-6"></button>
-              <button v-if="!isMMD" @click="deleteEntry(entry.ID)" class="rounded"><img src="../../assets/icons/remove.png" class="w-6"></button>
+              <button v-if="!isReadOnly" @click="openUpdateModal(entry.ID)" class="rounded"><img src="../../assets/icons/edit.png" class="w-6"></button>
+              <button v-if="!isReadOnly" @click="deleteEntry(entry.ID)" class="rounded"><img src="../../assets/icons/remove.png" class="w-6"></button>
             </td>
           </tr>
         </tbody>
@@ -524,6 +525,24 @@ export default {
 },
 
   computed: {
+    isViewer() {
+    return (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+      .toLowerCase()
+      .trim() === 'asviewer'
+  },
+
+    isCrossViewer() {
+      const ownSection = (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+        .toLowerCase()
+        .trim()
+      const allowedSections = JSON.parse(localStorage.getItem('allowed_sections') || '[]')
+      const pageSection = 'mtss'
+      return allowedSections.includes(pageSection) && ownSection !== pageSection
+    },
+    isReadOnly() {
+      return this.isViewer || this.isMMD || this.isCrossViewer
+    },
+
   filteredEntries() {
     return this.getFilteredAndSortedData();
   },
@@ -633,16 +652,52 @@ export default {
         });
     },
 
-    fetchInvestigation() {
-      axios.get(`${API_BASE_URL}/api/MonitoringInvestigation`)
-        .then(response => {
-          this.investigation = response.data;
-        })
-        .catch(error => {
-          console.error('Error fetching Investigation:', error);
-          alert('Failed to load data. Please check if the backend server is running.');
-        });
+    async fetchInvestigation() {
+      try {
+        const role = (localStorage.getItem('section') || localStorage.getItem('userRole') || '').toLowerCase().trim()
+
+        if (role === 'asviewer') {
+          const viewerId = localStorage.getItem('userId')
+          const approvedType = (localStorage.getItem('approved_application_type') || '').trim().toLowerCase()
+          const approvedName = (localStorage.getItem('approved_applicant_name') || '').trim()
+
+          if (approvedType !== 'investigation') {
+            alert(`You only have access to ${approvedType || 'approved data'}.`)
+            this.$router.push('/asViewer/mtss')
+            return
+          }
+
+          const accessRes = await axios.post(`${API_BASE_URL}/api/viewer-has-access`, {
+            viewer_account_id: viewerId,
+            section: 'mtss',
+            application_type: approvedType,
+            applicant_name: approvedName
+          })
+
+          if (!accessRes.data.has_access) {
+            alert('You do not have access to this data.')
+            this.$router.push('/asViewer')
+            return
+          }
+
+          const response = await axios.get(`${API_BASE_URL}/api/MonitoringInvestigation`, {
+            params: {
+              viewer: 1,
+              complainant: approvedName
+            }
+          })
+
+          this.investigation = response.data
+        } else {
+          const response = await axios.get(`${API_BASE_URL}/api/MonitoringInvestigation`)
+          this.investigation = response.data
+        }
+      } catch (error) {
+        console.error('Error fetching Investigation:', error)
+        alert('Failed to load data.')
+      }
     },
+
     getFilteredAndSortedData() {
     const query = this.searchQuery.toLowerCase();
     let filteredData = this.investigation.filter(entry =>
@@ -702,6 +757,8 @@ export default {
       formData.append('released_date', this.newEntry.released_date);
       formData.append('mmd_personnel', this.newEntry.mmd_personnel);
       formData.append('remarks', this.newEntry.remarks);
+      formData.append('created_by', localStorage.getItem('userId'));
+      formData.append('updated_by', localStorage.getItem('userId'));
       
       if (fileInput2) {
       formData.append('HistoricalData', fileInput2);
@@ -872,6 +929,8 @@ export default {
     formData.append('province', this.updateEntry.province);
     formData.append('city_municipality', this.updateEntry.city_municipality);
     formData.append('barangay', this.updateEntry.barangay);
+    formData.append('updated_by', localStorage.getItem('userId'));
+
     if (this.updateEntry.sitio) {
           formData.append('sitio', this.updateEntry.sitio);
     }

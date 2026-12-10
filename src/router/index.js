@@ -32,7 +32,7 @@ import firstpage from "../views/mtes/dashboard.vue";
 import applicationpage from "../views/mtes/new-application.vue";
 import permitpage from "../views/mtes/permit.vue";
 import renewalpage from "../views/mtes/renewal.vue";
-
+import MtesMiningTenementMaps from "../views/mtes/mining-tenement-maps.vue";
 
 // MTES Dashboards
 import fttadashboard from "../views/mtes/dashboards/FTAA-dashboard.vue";
@@ -74,6 +74,10 @@ import asViewer_otp from "../views/asViewer/dashboards/v-OTP-dashboard.vue";
 import asViewer_ssmc from "../views/asViewer/dashboards/v-SSMC-dashboard.vue";
 import asViewer_moep from "../views/asViewer/dashboards/v-MOEP-dashboard.vue";
 
+
+import asViewer_mtss from "../views/mtss/dashboard.vue";
+import asViewer_mlss from "../views/mlss/mlssdashboard.vue";
+
 //asChief
 import asChief_landing_page from "../views/asChief/asChief_landing_page.vue";  
 import asChief_dashboard from "../views/asChief/dashboard.vue";  
@@ -89,10 +93,23 @@ import asChief_mpp from "../views/asChief/dashboards/v-MPP-dashboard.vue";
 import asChief_otp from "../views/asChief/dashboards/v-OTP-dashboard.vue";
 import asChief_ssmc from "../views/asChief/dashboards/v-SSMC-dashboard.vue";
 import asChief_moep from "../views/asChief/dashboards/v-MOEP-dashboard.vue";
+import UserManagement from "../views/asChief/user-management.vue";
+import Signup from '../views/signup.vue';
+
+import MtesViewerAccessRequests from "../views/mtes/viewer-access-requests.vue";
+import MtssViewerAccessRequests from "../views/mtss/viewer-access-requests.vue";
+import MlssViewerAccessRequests from "../views/mlss/viewer-access-requests.vue";
+
 
 // Mock function to check if user is authenticated
 function isAuthenticated() {
-  return !!localStorage.getItem('authToken'); // You can customize this auth method as needed
+  const token = localStorage.getItem("authToken");
+
+  return Boolean(
+    token &&
+    token !== "undefined" &&
+    token !== "null"
+  );
 }
 
 // Define route configurations
@@ -100,12 +117,17 @@ const routes = [
   { path: "/", component: login },
   { path: "/demo_upload", component: demo },
   { path: "/pie", component: pie },
-
+  {
+    path: '/signup',
+    name: 'Signup',
+    component: Signup
+  },
   //Login Page
   { path: "/login", component: login },
   
   // MTSS routes
   { path: "/mmd/mtss", component: dashboard, meta: { requiresAuth: true }},
+  { path: "/mtss/viewer-access-requests", component: MtssViewerAccessRequests, meta: { requiresAuth: true } },
   { path: "/mtss/ostc", component: ostc, meta: { requiresAuth: true } },
   { path: "/mtss/inventory", component: inventory, meta: { requiresAuth: true } },
   { path: "/mtss/wpm", component: wpm, meta: { requiresAuth: true } },
@@ -121,6 +143,9 @@ const routes = [
 
   // MLSS routes
   { path: "/mmd/mlss", component: mlssdashboard, meta: { requiresAuth: true } },
+
+  { path: "/mlss/ASC/create", name: "ASCForm", component: () => import("../views/mlss/ASC/ASCForm.vue"), meta: { requiresAuth: true }},
+  { path: "/mlss/ASC/preview", name: "ASCPreview",component: () => import("../views/mlss/ASC/ASCPreview.vue"), meta: { requiresAuth: true }},
   { path: "/mlss/CSAG", component: CSAG, meta: { requiresAuth: true } },
   { path: "/mlss/ISAG", component: ISAG, meta: { requiresAuth: true } },
   { path: "/mlss/MQUARRY", component: MQUARRY, meta: { requiresAuth: true } },
@@ -130,8 +155,12 @@ const routes = [
 
   // MTES routes
   { path: "/mtes", component: firstpage, meta: { requiresAuth: true } },
+  { path: "/mtes/viewer-access-requests", component: MtesViewerAccessRequests, meta: { requiresAuth: true } },
+
   { path: "/new-application", component: applicationpage, meta: { requiresAuth: true } },
   { path: "/permit", component: permitpage, meta: { requiresAuth: true } },
+  { path: "/mining-tenement-maps", component: MtesMiningTenementMaps, meta: { requiresAuth: true } },
+
   { path: "/ftta", component: fttadashboard, meta: { requiresAuth: true } },
   { path: "/ep", component: epdashboard, meta: { requiresAuth: true } },
   { path: "/mpsa", component: mpsadashboard, meta: { requiresAuth: true } },
@@ -144,8 +173,10 @@ const routes = [
   { path: "/amtrd", component: amtrddashboard, meta: { requiresAuth: true } },
   { path: "/moep", component: moepddashboard, meta: { requiresAuth: true } },
   { path: "/factsheet", component: Factsheet, meta: { requiresAuth: true } },
-  { path: "/MandatoryRequirements/:detail_id", component: MandatoryRequirements },
-{ path: "/Renewal/:detail_id", component: renewalpage },
+  { path: "/MandatoryRequirements/:detail_id", component: MandatoryRequirements,  meta: { requiresAuth: true } },
+  { path: "/Renewal/:detail_id", component: renewalpage, meta: { requiresAuth: true } },
+
+
   //MTES_asViewer
   { path: "/asViewer", component: asViewer_landing_page, meta: { requiresAuth: true } },
   { path: "/asViewer/mtes", component: asViewer_dashboard, meta: { requiresAuth: true } },
@@ -161,8 +192,14 @@ const routes = [
   { path: "/asViewer/mtes/new-application/otp", component: asViewer_otp, meta: { requiresAuth: true } },
   { path: "/asViewer/mtes/new-application/ssmc", component: asViewer_ssmc, meta: { requiresAuth: true } },
   { path: "/asViewer/mtes/new-application/moep", component: asViewer_moep, meta: { requiresAuth: true } },
+
+  { path: "/asViewer/mtss", component: asViewer_mtss, meta: { requiresAuth: true } },
+  { path: "/asViewer/mlss", component: asViewer_mlss, meta: { requiresAuth: true } },
+  { path: "/mlss/viewer-access-requests", component: MlssViewerAccessRequests, meta: { requiresAuth: true } },
+
    //MTES_asChief
    { path: "/mmd", component: asChief_landing_page, meta: { requiresAuth: true } },
+   { path: "/mmd/user-management", component: UserManagement, meta: { requiresAuth: true } },
    { path: "/mmd/mtes", component: asChief_dashboard, meta: { requiresAuth: true } },
    { path: "/mmd/mtes/new-application", component: asChief_newapplication, meta: { requiresAuth: true } },
    { path: "/mmd/mtes/new-application/amtrd", component: asChief_amtrd, meta: { requiresAuth: true } },
@@ -176,8 +213,8 @@ const routes = [
    { path: "/mmd/mtes/new-application/otp", component: asChief_otp, meta: { requiresAuth: true } },
    { path: "/mmd/mtes/new-application/ssmc", component: asChief_ssmc, meta: { requiresAuth: true } },
    { path: "/mmd/mtes/new-application/moep", component: asChief_moep, meta: { requiresAuth: true } },
-   { path: "/mmd/MandatoryRequirements/:detail_id", component: MandatoryRequirements },
-{ path: "/mmd/Renewal/:detail_id", component: renewalpage },
+   { path: "/mmd/MandatoryRequirements/:detail_id", component: MandatoryRequirements, meta: { requiresAuth: true } },
+   { path: "/mmd/Renewal/:detail_id", component: renewalpage,  meta: { requiresAuth: true } },
 ];
 
 // Create router instance
@@ -186,24 +223,58 @@ const router = createRouter({
   routes,
 });
 
-router.beforeEach((to, from, next) => {
-    console.log("Navigating to:", to.path);
-    // Clear auth token when navigating to login or root to force re-authentication
-    if (to.path === '/login' || to.path === '/') {
-      localStorage.removeItem('authToken');
-      localStorage.removeItem('username');
+router.beforeEach((to) => {
+  const authenticated = isAuthenticated();
+
+  const role = (
+    localStorage.getItem("section") ||
+    localStorage.getItem("userRole") ||
+    ""
+  )
+    .trim()
+    .toLowerCase();
+
+  const dashboardRoutes = {
+    mmd: "/mmd",
+    mtes: "/mtes",
+    mtss: "/mmd/mtss",
+    mlss: "/mmd/mlss",
+    asviewer: "/asViewer"
+  };
+
+  /*
+   * If already logged in and opening the login page,
+   * redirect to the account's dashboard.
+   */
+  if (
+    authenticated &&
+    (to.path === "/" || to.path === "/login")
+  ) {
+    const dashboard = dashboardRoutes[role];
+
+    if (dashboard) {
+      return dashboard;
     }
-    if (to.matched.some(record => record.meta.requiresAuth)) {
-      if (!isAuthenticated()) {
-        console.log("Not authenticated. Redirecting to login.");
-        next('/login'); // Redirect to login if not authenticated
-      } else {
-        console.log("Authenticated. Proceeding to:", to.path);
-        next(); // Proceed to the route
+  }
+
+  /*
+   * If a private route is opened without a token,
+   * redirect to login.
+   */
+  const requiresAuth = to.matched.some(
+    record => record.meta.requiresAuth
+  );
+
+  if (requiresAuth && !authenticated) {
+    return {
+      path: "/login",
+      query: {
+        redirect: to.fullPath
       }
-    } else {
-      next(); // Proceed to the route
-    }
-  });
+    };
+  }
+
+  return true;
+});
 
 export default router;

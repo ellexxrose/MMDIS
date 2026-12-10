@@ -12,7 +12,7 @@
     </div>
 
     <!-- Chart Section -->
-    <div class="flex w-full shadow-xl mt-2">
+    <div v-if="!isViewer" class="flex w-full shadow-xl mt-2">
       <!-- Left Content Section: Area Status Clearance -->
       <div class="flex flex-col bg-white text-gray-700 w-6/12 pl-8 ">
         <!-- Bar Chart Section -->
@@ -34,14 +34,14 @@
 
 
     <!-- Total Sum Section -->
-    <div class="flex bg-white justify-between pl-4 pt-4">
+    <div v-if="!isViewer" class="flex bg-white justify-between pl-4 pt-4">
       <h2 class="flex text-xl font-semibold">
         There are {{ totalSum }} total sum of released Minahang Bayan Monitoring Reports.
       </h2>
     </div>
 
     <!-- Search and Add New Data Section -->
-    <div class="flex mt-8 justify-between">
+    <div v-if="!isViewer" class="flex mt-8 justify-between">
       <div class="flex w-2/5">
         <div class="rounded-l-lg content-center bg-blue-100 items-center pe-3 ml-5 ps-3 pointer-events-none">
             <svg class="w-8 h-8 text-gray-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20">
@@ -56,7 +56,7 @@
         </div>
       </div>
 
-      <div class="flex content-center gap-3">
+      <div v-if="!isReadOnly" class="flex content-center gap-3">
         <button 
             @click="downloadSummary" 
             class="bg-blue-400 hover:bg-blue-100 h-12 px-4 text-white rounded-lg">
@@ -64,7 +64,7 @@
         </button>
 
         <button 
-            v-if="!isMMD" 
+            v-if="!isReadOnly"
             @click="showModal = true" 
             class="bg-amber-400 hover:bg-amber-100 h-12 px-4 text-black rounded-lg">
             Add New Data
@@ -128,7 +128,7 @@
             </th>
             <th scope="col" class="px-6 py-3">MMD Personnel</th>
             <th scope="col" class="px-6 py-3 text-center">Proof of MOV Uploaded</th>
-            <th scope="col" class="px-6 py-3 flex justify-center">Action</th>
+            <th v-if="!isReadOnly" scope="col" class="px-6 py-3 flex justify-center">Action</th>
           </tr>
         </thead>
         <tbody>
@@ -151,11 +151,11 @@
             <td class="px-6 py-4 text-center">
               <button @click="openPDF(entry.MOVpdf)" class="bg-red-500 text-white px-2 py-1 rounded">View</button>
             </td>
-            <td class="px-6 py-4 flex justify-center">
+            <td v-if="!isReadOnly" class="px-6 py-4 flex justify-center">
             <!-- edit entry -->
             <button @click="openJPEG(entry.map)" class=" pr-2 rounded"><img src="../../assets/icons/map.png" style="width: 30px;"></button>
-            <button v-if="!isMMD" @click="openUpdateModal(entry.ID)" class="bg-grey-100 text-white px-2 py-1 rounded"><img src="../../assets/icons/edit.png" style="width: 25px;"></button> 
-            <button v-if="!isMMD" @click="deleteEntry(entry.ID)" class="bg-grey-100 text-white px-2 py-1 rounded "><img src="../../assets/icons/remove.png" style="width: 20px;"></button>
+            <button v-if="!isReadOnly" @click="openUpdateModal(entry.ID)" class="bg-grey-100 text-white px-2 py-1 rounded"><img src="../../assets/icons/edit.png" style="width: 25px;"></button> 
+            <button v-if="!isReadOnly" @click="deleteEntry(entry.ID)" class="bg-grey-100 text-white px-2 py-1 rounded "><img src="../../assets/icons/remove.png" style="width: 20px;"></button>
             </td>
           </tr>
         </tbody>
@@ -507,6 +507,25 @@ data() {
 },
 
 computed: {
+  isViewer() {
+    return (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+      .toLowerCase()
+      .trim() === 'asviewer'
+  },
+
+  isCrossViewer() {
+      const ownSection = (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+        .toLowerCase()
+        .trim()
+      const allowedSections = JSON.parse(localStorage.getItem('allowed_sections') || '[]')
+      const pageSection = 'mtss'
+      return allowedSections.includes(pageSection) && ownSection !== pageSection
+  },
+
+  isReadOnly() {
+      return this.isViewer || this.isMMD || this.isCrossViewer
+  },
+
   filteredEntries() {
     return this.getFilteredAndSortedData();
   },
@@ -609,14 +628,50 @@ computed: {
     window.open(`${API_BASE_URL}/storage/${mapPath}`, '_blank');
   },
 
-  fetchMBM() {
-    axios.get(`${API_BASE_URL}/api/MonitoringMB`)
-      .then(response => {
-        this.mbm = response.data;
-      })
-      .catch(error => {
-        console.error('Error fetching MBM:', error);
-      });
+  async fetchMBM() {
+    try {
+      const role = (localStorage.getItem('section') || localStorage.getItem('userRole') || '').toLowerCase().trim()
+
+      if (role === 'asviewer') {
+        const viewerId = localStorage.getItem('userId')
+        const approvedType = (localStorage.getItem('approved_application_type') || '').trim().toLowerCase()
+        const approvedName = (localStorage.getItem('approved_applicant_name') || '').trim()
+
+        if (approvedType !== 'mbm') {
+          alert(`You only have access to ${approvedType || 'approved data'}.`)
+          this.$router.push('/asViewer/mtss')
+          return
+        }
+
+        const accessRes = await axios.post(`${API_BASE_URL}/api/viewer-has-access`, {
+          viewer_account_id: viewerId,
+          section: 'mtss',
+          application_type: approvedType,
+          applicant_name: approvedName
+        })
+
+        if (!accessRes.data.has_access) {
+          alert('You do not have access to this data.')
+          this.$router.push('/asViewer')
+          return
+        }
+
+        const response = await axios.get(`${API_BASE_URL}/api/MonitoringMB`, {
+          params: {
+            viewer: 1,
+            petitioner: approvedName
+          }
+        })
+
+        this.mbm = response.data
+      } else {
+        const response = await axios.get(`${API_BASE_URL}/api/MonitoringMB`)
+        this.mbm = response.data
+      }
+    } catch (error) {
+      console.error('Error fetching MBM:', error)
+      alert('Failed to load data.')
+    }
   },
 
   addNewEntry() {
@@ -643,6 +698,7 @@ computed: {
       }
 
       const formData = new FormData();
+
       formData.append('month', this.newEntry.month);
       formData.append('petitioner', this.newEntry.petitioner);
       formData.append('province', this.newEntry.province);
@@ -655,6 +711,8 @@ computed: {
       formData.append('transmittal_date', this.newEntry.transmittal_date);
       formData.append('released_date', this.newEntry.released_date);
       formData.append('mmd_personnel', this.newEntry.mmd_personnel);
+      formData.append('created_by', localStorage.getItem('userId'));
+      formData.append('updated_by', localStorage.getItem('userId'));
 
       if (MOVpdfFile) {
         formData.append('MOVpdf', MOVpdfFile);
@@ -805,7 +863,7 @@ computed: {
       }
 
       const formData = new FormData();
-
+      formData.append('updated_by', localStorage.getItem('userId'));
       formData.append('month', this.updateEntry.month);
       formData.append('petitioner', this.updateEntry.petitioner);
       formData.append('province', this.updateEntry.province);

@@ -15,7 +15,7 @@
     </div>
 
     <!-- Chart Section -->
-    <div class="flex w-full shadow-xl">
+    <div v-if="!isViewer" class="flex w-full shadow-xl">
       <!-- Left Content Section: Area Status Clearance -->
       <div class="flex flex-col bg-white text-gray-700 w-6/12 p-4 ">
         <!-- Bar Chart Section -->
@@ -25,28 +25,31 @@
       </div>
 
       <!-- Right Content Section: Pie Chart -->
-      <div class="flex flex-col bg-white text-gray-700 w-6/12 p-4">
+      <div v-if="!isViewer" class="flex flex-col bg-white text-gray-700 w-6/12 p-4">
         <div class="py-6 grid place-items-center">
-          <PieChart :provinceData="provinceData" />
+          <PieChart
+            :key="pieChartKey"
+            :provinceData="provinceData"
+          />
         </div>
       </div>
     </div>
     <!-- get the total sum of released from the latest year -->
-    <div class="flex bg-white justify-between pl-4">
+    <div v-if="!isViewer" class="flex bg-white justify-between pl-4">
       <h2 class="flex text-xl font-semibold">
         <template v-if="selectedReleasedYear">
-          There are {{ totalSum }} total released Industrial Sand and Gravel for {{ selectedReleasedYear }}.
+          There are {{ totalSum }} total released Quarry for {{ selectedReleasedYear }}.
         </template>
 
         <template v-else>
-          There are {{ totalSum }} total released Industrial Sand and Gravel (All Years).
+          There are {{ totalSum }} total released Quarry (All Years).
         </template>
       </h2>
     </div>
 
     <!-- Search and Add New Data Section -->
 
-    <div class="flex mt-8 justify-between">
+    <div v-if="!isViewer" class="flex mt-8 justify-between">
       <div class="flex w-2/5">
         <div class="rounded-l-lg content-center bg-blue-100 items-center pe-3 ml-5 ps-3 pointer-events-none">
             <svg class="w-8 h-8 text-gray-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20">
@@ -84,8 +87,12 @@
         </div>
       </div>
       <div class="flex content-center">
-        <button @click="downloadSummary" class="mr-4 bg-blue-400 hover:bg-blue-100 p-2 text-white rounded-lg">Download Summary</button>
-        <button v-if="!isMMD"  @click="showModal = true" class="mr-4 bg-amber-400 hover:bg-amber-100 p-2 text-black rounded-lg">Add New Data</button>
+        <button v-if="!isReadOnly" @click="downloadSummary" class="mr-4 bg-blue-400 hover:bg-blue-100 p-2 text-white rounded-lg">Download Summary</button>
+        <button v-if="!isMMD && !isReadOnly"  @click="showModal = true" class="mr-4 bg-amber-400 hover:bg-amber-100 p-2 text-black rounded-lg">Add New Data</button>
+        <input v-if="!isMMD && !isReadOnly" ref="excelFile" type="file" accept=".xlsx,.xls,.csv" class="hidden" @change="importExcel"/>
+        <button v-if="!isMMD && !isReadOnly" @click="$refs.excelFile.click()" class="mr-4 bg-green-600 hover:bg-green-500 p-2 text-white rounded-lg">
+            Import Excel
+        </button>
       </div>
     </div>
 
@@ -120,7 +127,7 @@
             <th scope="col" class="px-6 py-3">Status</th>
             <th scope="col" class="px-6 py-3">Remarks</th>
             <th scope="col" class="px-6 py-3 w-32 truncate">Supported Documents</th>
-            <th v-if="!isMMD" scope="col" class="px-6 py-3">Action</th>
+            <th v-if="!isMMD && !isReadOnly" scope="col" class="px-6 py-3">Action</th>
           </tr>
         </thead>
 
@@ -145,8 +152,8 @@
               <button @click="openPDF(quarry.vsheet)" class="bg-yellow-500 text-black px-2 py-1 rounded">VSHEET</button>
             </td>
             <td class="px-6 py-4 flex">
-              <button v-if="!isMMD" @click="openUpdateModal(quarry.id)" class="bg-grey-100 text-white px-2 py-1 rounded"><img src="../../assets/icons/edit.png" style="width: 25px;"></button>
-              <button v-if="!isMMD" @click="deleteEntry(quarry.id)" class="bg-grey-100 text-white px-2 py-1 rounded "><img src="../../assets/icons/remove.png" style="width: 20px;"></button>
+              <button v-if="!isMMD && !isReadOnly" @click="openUpdateModal(quarry.id)" class="bg-grey-100 text-white px-2 py-1 rounded"><img src="../../assets/icons/edit.png" style="width: 25px;"></button>
+              <button v-if="!isMMD && !isReadOnly" @click="deleteEntry(quarry.id)" class="bg-grey-100 text-white px-2 py-1 rounded "><img src="../../assets/icons/remove.png" style="width: 20px;"></button>
             </td>
           </tr>
         </tbody>
@@ -212,11 +219,11 @@
                   <input v-model="newEntry.sitio" type="text" class="w-72 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                 </div>
                 <div class="mt-2 flex justify-between">
-                  <p class="mr-5">Lot No.<span class="text-red-500">*</span></p>
+                  <p class="mr-5">Lot No.</p>
                   <input v-model="newEntry.lot_no" type="text" class="w-72 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                 </div>
                 <div class="mt-2 flex justify-between">
-                  <p class="mr-5">Survey No.<span class="text-red-500">*</span></p>
+                  <p class="mr-5">Survey No.</p>
                   <input v-model="newEntry.survey_no" type="text" class="w-72 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                 </div>
                 <div class="mt-2 flex justify-between">
@@ -313,11 +320,11 @@
                       <input v-model="updateEntry.sitio" type="text" class="w-72 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                   </div>
                   <div class="mt-2 flex justify-between">
-                      <p class="mr-5">Lot No.<span class="text-red-500">*</span></p>
+                      <p class="mr-5">Lot No.</p>
                       <input v-model="updateEntry.lot_no" type="text" class="w-72 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                   </div>
                   <div class="mt-2 flex justify-between">
-                      <p class="mr-5">Survey No.<span class="text-red-500">*</span></p>
+                      <p class="mr-5">Survey No.</p>
                       <input v-model="updateEntry.survey_no" type="text" class="w-72 bg-orange-100 rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
                   </div>
                 <div class="mt-2 flex justify-between">
@@ -429,6 +436,20 @@ export default {
   },
 
   computed: {
+    isViewer() {
+      return (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+        .trim()
+        .toLowerCase() === 'asviewer'
+    },
+    isCrossViewer() {
+      const own = (localStorage.getItem('section') || '').toLowerCase()
+      const allowed = JSON.parse(localStorage.getItem('allowed_sections') || '[]')
+      return allowed.includes('mlss') && own !== 'mlss'
+    },
+
+    isReadOnly() {
+      return this.isViewer || this.isCrossViewer
+    },
     filteredQUARRY() {
       return this.getFilteredAndSortedData();
     },
@@ -487,21 +508,49 @@ export default {
   provinceData() {
     const provinceTotals = {};
 
-    if (!this.activeReleasedYear) return provinceTotals;
-
     this.quarry.forEach(item => {
       if (!item.released) return;
 
       const releaseDate = new Date(item.released);
-      if (releaseDate.getFullYear() === this.activeReleasedYear) {
-        if (!provinceTotals[item.province]) {
-          provinceTotals[item.province] = 0;
-        }
-        provinceTotals[item.province]++;
+
+      // Ignore invalid released dates
+      if (isNaN(releaseDate.getTime())) return;
+
+      // Filter only when a specific year is selected.
+      // When "All" is selected, count all released records.
+      if (
+        this.selectedReleasedYear &&
+        releaseDate.getFullYear() !== Number(this.selectedReleasedYear)
+      ) {
+        return;
       }
+
+      const cityMunicipality = String(item.city_municipality || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+
+      const province = String(item.province || 'UNKNOWN')
+        .trim()
+        .toUpperCase();
+
+      const isCagayanDeOro =
+        cityMunicipality.includes('cagayandeoro') ||
+        cityMunicipality === 'cdo';
+
+      const chartLabel = isCagayanDeOro
+        ? 'CAGAYAN DE ORO CITY'
+        : province;
+
+      provinceTotals[chartLabel] =
+        (provinceTotals[chartLabel] || 0) + 1;
     });
 
     return provinceTotals;
+  },
+
+  pieChartKey() {
+    return JSON.stringify(this.provinceData);
   },
 
   year() {
@@ -510,7 +559,54 @@ export default {
   },
 
   methods: {
+    async importExcel(event) {
+      const file = event.target.files[0]
 
+      if (!file) return
+
+      const allowedTypes = [
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.ms-excel',
+        'text/csv'
+      ]
+
+      const validExtension = /\.(xlsx|xls|csv)$/i.test(file.name)
+
+      if (!allowedTypes.includes(file.type) && !validExtension) {
+        alert('Please upload a valid Excel or CSV file.')
+        event.target.value = ''
+        return
+      }
+
+      const formData = new FormData()
+      formData.append('file', file)
+
+      try {
+        const response = await axios.post(`${API_BASE_URL}/api/quarry/import`, formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data'
+          }
+        })
+
+        console.log('Import response:', response.data)
+
+        let message = response.data.message || 'Excel imported successfully.'
+
+        if (response.data.errors && response.data.errors.length) {
+          message += '\n\nFailed rows:\n' + response.data.errors
+            .map(err => `Row ${err.row}: ${err.errors.join(', ')}`)
+            .join('\n')
+        }
+
+        alert(message)
+        this.fetchQUARRY()
+      } catch (error) {
+        console.error('Error importing Excel:', error.response?.data || error)
+        alert(error.response?.data?.message || 'Failed to import Excel file.')
+      } finally {
+        event.target.value = ''
+      }
+    },
     formatDate(dateString) {
     const date = new Date(dateString);
     return date.toISOString().split('T')[0];
@@ -574,13 +670,38 @@ export default {
     },
 
     fetchQUARRY() {
-      axios.get(`${API_BASE_URL}/api/quarry`)
-        .then(response => {
-          this.quarry = response.data;
+      const userRole = (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+        .trim()
+        .toLowerCase()
+
+      const approvedType = (localStorage.getItem('approved_application_type') || '')
+        .trim()
+        .toLowerCase()
+
+      const approvedName = (localStorage.getItem('approved_applicant_name') || '').trim()
+
+      if (userRole === 'asviewer' && approvedType === 'mquarry' && approvedName) {
+        axios.get(`${API_BASE_URL}/api/quarry`, {
+          params: {
+            viewer: 1,
+            name: approvedName
+          }
         })
-        .catch(error => {
-          console.error('Error fetching QUARRY:', error);
-        });
+          .then(response => {
+            this.quarry = response.data
+          })
+          .catch(error => {
+            console.error('Error fetching viewer QUARRY:', error)
+          })
+      } else {
+        axios.get(`${API_BASE_URL}/api/quarry`)
+          .then(response => {
+            this.quarry = response.data
+          })
+          .catch(error => {
+            console.error('Error fetching QUARRY:', error)
+          })
+      }
     },
 
     openPDF(pdfPath) {
@@ -604,7 +725,7 @@ export default {
       }
       
       // Client-side validation for required fields
-      const requiredFields = ['name', 'area', 'province', 'city_municipality', 'barangay', 'lot_no', 'survey_no', 'received','released'];
+      const requiredFields = ['name', 'area', 'province', 'city_municipality', 'barangay', 'received','released'];
       for (const field of requiredFields) {
         if (!this.newEntry[field]) {
           alert(`The field "${field.replace(/_/g, ' ')}" is required.`);
@@ -614,6 +735,7 @@ export default {
 
       const formData = new FormData();
       formData.append('name', this.newEntry.name);
+      formData.append('user_id', localStorage.getItem('userId'));
       formData.append('area', this.newEntry.area);
       formData.append('province', this.newEntry.province);
       formData.append('city_municipality', this.newEntry.city_municipality);
@@ -770,7 +892,7 @@ export default {
     async handleUpdate() {
 
       // Client-side validation for required fields
-      const requiredFields = ['name', 'area', 'province', 'city_municipality', 'barangay', 'lot_no', 'survey_no','received','released'];
+      const requiredFields = ['name', 'area', 'province', 'city_municipality', 'barangay','received','released'];
       for (const field of requiredFields) {
         if (!this.updateEntry[field]) {
           alert(`The field "${field.replace(/_/g, ' ')}" is required.`);
@@ -790,6 +912,7 @@ export default {
       // Prepare form data for the update
       const formData = new FormData();
       formData.append('name', this.updateEntry.name);
+      formData.append('user_id', localStorage.getItem('userId'));
       formData.append('area', this.updateEntry.area);
       formData.append('province', this.updateEntry.province);
       formData.append('city_municipality', this.updateEntry.city_municipality);

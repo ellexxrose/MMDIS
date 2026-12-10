@@ -46,6 +46,10 @@
                             LOGIN
                         </span>
                     </button>
+                    <p class="text-white mt-4 text-center">
+                        No account?
+                        <span @click="goSignup" class="underline cursor-pointer">Sign up as Viewer</span>
+                    </p>
                 </div>
             </div>
         </div>
@@ -60,11 +64,9 @@ import axios from 'axios';
 import { useRouter } from 'vue-router';
 import { API_BASE_URL } from '../config'
 
-const isValid = ref(false);
-const isUsername = ref(false);
 const pleaseWait = ref(false);
 const submitting = ref(false);
-const error = ref('');
+
 const showPassword = ref(false);
 
 const router = useRouter();
@@ -84,83 +86,103 @@ const togglePasswordVisibility = () => {
  * Handle user login
  * Note: Passwords should ideally be handled securely via hashed authentication in backend.
  */
-const handleLogin = async () => {
-    const passvalid = /^(?=.*[a-z])(?=.*[A-Z])[a-zA-Z0-9-]{7,}$/;
 
-    if (form.value.username === '' && form.value.password === '') {
-        alert('Both username and password are required');
-        return;
-    }
+        const handleLogin = async () => {
+            if (submitting.value) return;
 
-    if (form.value.username === '') {
-        alert('Input Username');
-        return;
-    }
+            if (!form.value.username && !form.value.password) {
+                alert('Both username and password are required');
+                return;
+            }
 
-    if (form.value.password === '') {
-        alert('Input Password');
-        return;
-    }
+            if (!form.value.username) {
+                alert('Input Username');
+                return;
+            }
 
-    pleaseWait.value = true;
-    submitting.value = true;
+            if (!form.value.password) {
+                alert('Input Password');
+                return;
+            }
 
-    try {
-        const response = await axios.get(`${API_BASE_URL}/get_accounts/`);
-        const account = response.data.find(acc => acc.username === form.value.username && acc.password === form.value.password);
+            pleaseWait.value = true;
+            submitting.value = true;
 
-        if (!account) {
-            alert('The email or password you entered did not match our records. Please double-check and try again.');
-            return;
+            try {
+                const response = await axios.post(`${API_BASE_URL}/api/login`, {
+                    username: form.value.username.trim(),
+                    password: form.value.password
+                });
+
+                const account = response.data.user;
+                const token = response.data.token;
+
+                const section = String(account.section || '')
+                    .trim()
+                    .toLowerCase();
+
+                const allowedSections =
+                    section === 'mmd'
+                        ? ['mtes', 'mtss', 'mlss']
+                        : Array.isArray(account.allowed_sections)
+                            ? account.allowed_sections
+                            : [];
+
+                localStorage.setItem('authToken', token);
+                localStorage.setItem('logId', response.data.log_id);
+                localStorage.setItem('userId', account.id);
+                localStorage.setItem('username', account.username);
+                localStorage.setItem('userRole', section);
+                localStorage.setItem('section', section);
+                localStorage.setItem(
+                    'allowed_sections',
+                    JSON.stringify(allowedSections)
+                );
+
+                form.value.username = '';
+                form.value.password = '';
+
+                switch (section) {
+                    case 'asviewer':
+                        await router.push('/asViewer');
+                        break;
+
+                    case 'mmd':
+                        await router.push('/mmd');
+                        break;
+
+                    case 'mtes':
+                        await router.push('/mtes');
+                        break;
+
+                    case 'mtss':
+                        await router.push('/mmd/mtss');
+                        break;
+
+                    case 'mlss':
+                        await router.push('/mmd/mlss');
+                        break;
+
+                    default:
+                        await router.push('/default-page');
+                        break;
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+
+                alert(
+                    error.response?.data?.message ||
+                    'Login failed. Please try again.'
+                );
+            } finally {
+                pleaseWait.value = false;
+                submitting.value = false;
+            }
+        };
+        const goSignup = () => {
+            router.push('/signup')
         }
 
-        // If the account is found, store the token and redirect
-        localStorage.setItem('authToken', 'someGeneratedToken'); // Replace with real token from backend if available in future
-        localStorage.setItem('username', form.value.username);
-        localStorage.setItem('userRole', account.section);
-
-
-        pleaseWait.value = false;
-        switch (account.section) {
-            case 'asViewer':
-                router.push("/asViewer");
-                break;
-            case 'mmd':
-                router.push("/mmd");
-                break;
-            case 'mtes':
-                router.push("/mtes");
-                break;
-            case 'mtss':
-                router.push("/mmd/mtss");
-                break;
-            case 'mlss':
-                router.push("/mmd/mlss");
-                break;
-            default:
-                router.push("/default-page");
-                break;
-        }
-    } catch (error) {
-        console.error('Login error:', error);
-        let errorMsg = 'Login error, please try again!';
-        if (error.response) {
-            errorMsg = `Login failed: ${error.response.data.message || JSON.stringify(error.response.data)}`;
-            console.error('Response data:', error.response.data);
-            console.error('Response status:', error.response.status);
-        } else if (error.request) {
-            errorMsg = 'No response received from server.';
-            console.error('No response received:', error.request);
-        } else {
-            errorMsg = `Error setting up request: ${error.message}`;
-            console.error('Error setting up request:', error.message);
-        }
-        alert(errorMsg);
-    } finally {
-        pleaseWait.value = false;
-        submitting.value = false;
-    }
-}
 </script>
 
 

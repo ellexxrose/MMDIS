@@ -12,7 +12,7 @@
     </div>
 
     <!-- Chart Section -->
-    <div class="flex w-full shadow-xl justify-center mt-2">
+    <div v-if="!isViewer" class="flex w-full shadow-xl justify-center mt-2">
       <div class="flex flex-col bg-white text-gray-700 w-6/12 p-4 ">
         <!-- Bar Chart Section -->
         <div class="pt-6">
@@ -22,14 +22,14 @@
     </div>
 
     <!-- Total Sum Section -->
-    <div class="flex bg-white justify-between pl-4 pt-4">
+    <div v-if="!isViewer" class="flex bg-white justify-between pl-4 pt-4">
       <h2 class="flex text-xl font-semibold">
         There are {{ totalSum }} total sum of released Declaration of Mine Project Feasibility.
       </h2>
     </div>
 
-<!-- Search and Add Section -->
-<div class="flex justify-between mt-8">
+  <!-- Search and Add Section -->
+  <div v-if="!isViewer" class="flex justify-between mt-8">
       <!-- Search Input Container -->
       <div class="flex w-2/5 ml-2">
         <!-- Search Icon -->
@@ -46,7 +46,7 @@
 
 
         <button 
-            v-if="!isMMD" 
+            v-if="!isReadOnly"
             @click="showModal = true" 
             class="bg-amber-400 hover:bg-amber-100 h-12 px-4 text-black rounded-lg">
             Add New Data
@@ -100,7 +100,7 @@
               </span>
             </th>
             <th scope="col" class="px-6 py-3 text-center">Proof of MOV Uploaded</th>
-            <th v-if="!isMMD" scope="col" class="px-6 py-3 flex justify-center">Action</th>
+            <th v-if="!isReadOnly" scope="col" class="px-6 py-3 flex justify-center">Action</th>
           </tr>
         </thead>
         <tbody>
@@ -117,10 +117,10 @@
               <button @click="openPDF(entry.MOVpdf)" class="bg-red-500 text-white px-2 py-1 rounded">View</button>
             </td>
             <td class="px-6 py-4 flex justify-center">
-              <button v-if="!isMMD" @click="openUpdateModal(entry.no)" class="bg-grey-100 text-white px-2 py-1 rounded">
+              <button v-if="!isReadOnly" @click="openUpdateModal(entry.no)" class="bg-grey-100 text-white px-2 py-1 rounded">
                 <img src="../../assets/icons/edit.png" style="width: 25px;" />
               </button>
-              <button v-if="!isMMD" @click="deleteEntry(entry.no)" class="bg-grey-100 text-white px-2 py-1 rounded">
+              <button v-if="!isReadOnly" @click="deleteEntry(entry.no)" class="bg-grey-100 text-white px-2 py-1 rounded">
                 <img src="../../assets/icons/remove.png" style="width: 20px;" />
               </button>
             </td>
@@ -373,6 +373,22 @@ export default {
   },
 
   computed: {
+    isViewer() {
+      return (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+        .toLowerCase()
+        .trim() === 'asviewer'
+    },
+    isCrossViewer() {
+      const ownSection = (localStorage.getItem('section') || localStorage.getItem('userRole') || '')
+        .toLowerCase()
+        .trim()
+      const allowedSections = JSON.parse(localStorage.getItem('allowed_sections') || '[]')
+      const pageSection = 'mtss'
+      return allowedSections.includes(pageSection) && ownSection !== pageSection
+    },
+    isReadOnly() {
+      return this.isViewer || this.isMMD || this.isCrossViewer
+    },
     filteredEntries() {
       return this.getFilteredAndSortedData();
     },
@@ -429,18 +445,52 @@ export default {
           alert("Failed to delete all entries.");
         });
     },
-    fetchDMPF() {
-      axios.get(`${API_BASE_URL}/api/MonitoringDMPF`)
-        .then(response => {
-          console.log('Fetched data:', response.data);
-          this.dmpf = response.data;
-        })
-        .catch(error => {
-          console.error('Error fetching monitoringDMPF:', error);
-          alert('Failed to load data. Please check if the backend server is running.');
-        });
-    },
+    
+    async fetchDMPF() {
+      try {
+        const role = (localStorage.getItem('section') || localStorage.getItem('userRole') || '').toLowerCase().trim()
 
+        if (role === 'asviewer') {
+          const viewerId = localStorage.getItem('userId')
+          const approvedType = (localStorage.getItem('approved_application_type') || '').trim().toLowerCase()
+          const approvedName = (localStorage.getItem('approved_applicant_name') || '').trim()
+
+          if (approvedType !== 'dmpf') {
+            alert(`You only have access to ${approvedType || 'approved data'}.`)
+            this.$router.push('/asViewer/mtss')
+            return
+          }
+
+          const accessRes = await axios.post(`${API_BASE_URL}/api/viewer-has-access`, {
+            viewer_account_id: viewerId,
+            section: 'mtss',
+            application_type: approvedType,
+            applicant_name: approvedName
+          })
+
+          if (!accessRes.data.has_access) {
+            alert('You do not have access to this data.')
+            this.$router.push('/asViewer')
+            return
+          }
+
+          const response = await axios.get(`${API_BASE_URL}/api/MonitoringDMPF`, {
+            params: {
+              viewer: 1,
+              dmpf_endorsed: approvedName
+            }
+          })
+
+          this.dmpf = response.data
+        } else {
+          const response = await axios.get(`${API_BASE_URL}/api/MonitoringDMPF`)
+          this.dmpf = response.data
+        }
+      } catch (error) {
+        console.error('Error fetching monitoringDMPF:', error)
+        alert('Failed to load data.')
+      }
+    },
     addNewEntry() {
 
       // Client-side validation for required fields
@@ -466,6 +516,8 @@ export default {
       formData.append('endorsed', this.newEntry.endorsed);
       formData.append('transmittal', this.newEntry.transmittal);
       formData.append('released', this.newEntry.released);
+      formData.append('created_by', localStorage.getItem('userId'));
+      formData.append('updated_by', localStorage.getItem('userId'));
 
       if (fileInput) {
         formData.append('MOVpdf', fileInput);
@@ -528,7 +580,7 @@ export default {
       const formData = new FormData();
       formData.append('month', this.updateEntry.month);
       formData.append('dmpf_endorsed', this.updateEntry.dmpf_endorsed);
-
+      formData.append('updated_by', localStorage.getItem('userId'))
 
       if (this.updateEntry.filing_date) {
           formData.append('filing_date', this.updateEntry.filing_date);

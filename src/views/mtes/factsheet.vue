@@ -1,11 +1,7 @@
+<!-- MANDATORY FACTSHEET -->
 <template>
     <!-- PAGE 1 -->
-      <div
-        v-if="showThisPage(1)"
-        id="page-001"
-        class="bg-white border-t flex flex-col items-stretch h-[297mm]"
-        style="width: 100%; max-width: 816px; position: relative; overflow: hidden;"
-      >
+    <div v-if="showThisPage(1)" id="page-001" class="bg-white border-t flex flex-col items-stretch h-[297mm]" style="width: 100%; max-width: 816px; position: relative; overflow: hidden;">
       <img src="../../assets/icons/Header.png" class="flex" style="padding: 0px 20px" />
 
       <p class="mt-4 text-sm font-bold text-center" style="letter-spacing: 3px;">
@@ -22,7 +18,7 @@
         <!-- I. APPLICATION DETAILS -->
         <div>
           <p class="font-bold text-left text-xs mt-10 mb-4" style="letter-spacing: 3px;">
-            I.  APPLICATION DETAILS
+            {{ sectionNumber('application') }}.&nbsp;&nbsp;APPLICATION DETAILS
           </p>
 
           <table class="w-11/12 border border-gray-300 table-fixed" style="font-size: 10px;">
@@ -46,8 +42,12 @@
                 <td class="px-2 py-1 border border-gray-300 text-left">{{ detail.commodity }}</td>
               </tr>
               <tr>
-                <td class="px-2 py-1 font-bold border border-gray-300 text-left">AREA (HECTARES):</td>
-                <td class="px-2 py-1 border border-gray-300 text-left">{{ detail.area_hectares }}</td>
+                <td class="px-2 py-1 font-bold border border-gray-300 text-left">
+                  TOTAL AREA (HECTARES):
+                </td>
+                <td class="px-2 py-1 border border-gray-300 text-left">
+                  {{ calculateTotalArea(detail) }}
+                </td>
               </tr>
               <tr>
                 <td class="px-2 py-1 font-bold border border-gray-300 text-left">DATE FILED:</td>
@@ -60,7 +60,7 @@
         <!-- II. APPLICANT'S DETAILS -->
         <div>
           <p class="font-bold text-left text-xs mt-8 mb-4" style="letter-spacing: 3px;">
-            II.  APPLICANT'S DETAILS
+            {{ sectionNumber('applicant') }}.&nbsp;&nbsp;APPLICANT'S DETAILS
           </p>
 
           <table class="w-11/12 border border-gray-300 table-fixed" style="font-size: 10px;">
@@ -81,107 +81,209 @@
                 <td class="px-2 py-1 font-bold border border-gray-300 text-left">EMAIL ADDRESS:</td>
                 <td class="px-2 py-1 border border-gray-300 text-left">{{ detail.email }}</td>
               </tr>
-              <tr>
-                <td class="px-2 py-1 font-bold border border-gray-300 text-left">OTHERS:</td>
-                <td class="px-2 py-1 border border-gray-300 text-left">
-                  <span v-if="detail.others && detail.others !== 'null'">
-                    {{ detail.others }}
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
 
-        <!-- III. CHRONOLOGY -->
-        <div>
-          <p class="font-bold text-left text-xs mt-8 mb-4" style="letter-spacing: 3px;">
-            III.&nbsp;&nbsp;CHRONOLOGY (APPLICATION PERIOD)
-          </p>
-
-          <table
-            v-if="chronologyItems.length > 0"
-            class="page1-chronology-table w-11/12 border border-gray-300 table-fixed break-inside-avoid"
-            style="font-size: 10px;"
-          >
-            <thead>
-              <tr>
-                <th class="px-2 py-1 font-bold border border-gray-300 text-center w-1/4">Date</th>
-                <th class="px-2 py-1 font-bold border border-gray-300 text-center">Remarks</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(item, index) in chronologyPage1" :key="'chronology-1-' + index">
-                <td class="px-2 py-1 border border-gray-300 text-left align-top whitespace-pre-wrap break-words">
-                  {{ item.date }}
-                </td>
-                <td class="px-2 py-1 border border-gray-300 text-left align-top whitespace-pre-wrap break-words">
-                  {{ item.remarks }}
-                </td>
-              </tr>
             </tbody>
           </table>
 
-          <p v-else class="text-xs text-gray-500">
-            No records available
-          </p>
 
-        </div>
-        </div>
+          <!-- OTHERS - SEPARATE FULL-WIDTH SECTION -->
+          <div
+              v-if="mainOthersText"
+              class="w-11/12 mt-5"
+              >
+              <p
+                class="font-bold text-left text-xs mb-2"
+                style="letter-spacing: 2px;"
+              >
+                OTHERS
+              </p>
 
-      <div class="flex justify-center mt-auto pt-6 pb-4">
-  <img src="../../assets/icons/Footer.png" style="width: 80%;" />
-</div>
-    </div>
-
-    <!-- EXTRA CHRONOLOGY PAGES -->
-    <template v-for="(chunk, pageIndex) in chronologyOverflowPages" :key="'chronology-page-' + pageIndex">
-      <div
-        :id="`page-chron-${pageIndex + 1}`"
-        v-if="showThisPage(pageIndex + 2)"
-        class="bg-white border-t flex flex-col h-[297mm]"
-        style="width: 100%; max-width: 816px; position: relative; overflow: hidden;"
-      >
-        <img src="../../assets/icons/Header.png" class="flex" style="padding: 0px 20px" />
-
-        <div class="flex flex-col flex-1 ml-16 mt-8">
-          <div>
-            <p class="font-bold text-left text-xs mt-8 mb-4" style="letter-spacing: 3px;">
-              III.  CHRONOLOGY (APPLICATION PERIOD)
-            </p>
-
-            <table class="w-11/12 border border-gray-300 table-fixed" style="font-size: 10px;">
-              <thead>
-                <tr>
-                  <th class="px-2 py-1 font-bold border border-gray-300 text-center w-1/4">Date</th>
-                  <th class="px-2 py-1 font-bold border border-gray-300 text-center">Remarks</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="(item, index) in chunk" :key="'chronology-overflow-' + pageIndex + '-' + index">
-                  <td class="px-2 py-1 border border-gray-300 text-left align-top whitespace-pre-wrap break-words">
-                    {{ item.date }}
-                  </td>
-                  <td class="px-2 py-1 border border-gray-300 text-left align-top whitespace-pre-wrap break-words">
-                    {{ item.remarks }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="others-section">
+              <div class="others-content">
+                <p
+                  v-for="(paragraph, index) in getOthersParagraphs(mainOthersText)"
+                  :key="index"
+                  class="others-paragraph"
+                >
+                  {{ paragraph }}
+                </p>
+              </div>
+            </div>
           </div>
-        </div>
 
-        <div class="flex justify-center mt-auto pt-6 pb-4">
-          <img src="../../assets/icons/Footer.png" style="width: 80%;" />
         </div>
       </div>
-    </template>
+
+      <div class="flex justify-center mt-auto pt-6 pb-4">
+        <img src="../../assets/icons/Footer.png" style="width: 80%;" />
+      </div>
+    </div>
+
+    <!-- OTHERS CONTINUATION PAGES -->
+          <template
+            v-for="(othersText, pageIndex) in othersOverflowPages"
+            :key="'others-page-' + pageIndex"
+            >
+            <div
+              :id="`page-others-${pageIndex + 1}`"
+              v-if="showThisPage(pageIndex + 2)"
+              class="bg-white border-t flex flex-col h-[297mm]"
+              style="
+                width: 100%;
+                max-width: 816px;
+                position: relative;
+                overflow: hidden;
+              "
+              >
+              <img
+                src="../../assets/icons/Header.png"
+                class="flex"
+                style="padding: 0 20px"
+              />
+
+              <div class="flex flex-col flex-1 ml-16 mt-8">
+                <p class="font-bold text-left text-xs mb-4" style="letter-spacing: 3px;">
+                  OTHERS
+                </p>
+                <div class="w-11/12">
+                  <div class="others-section others-continuation-section">
+
+                    <div class="others-content">
+
+                      <p
+                        v-for="(paragraph, paragraphIndex) in getOthersParagraphs(othersText)"
+                        :key="paragraphIndex"
+                        class="others-paragraph"
+                      >
+                        {{ paragraph }}
+                      </p>
+
+                    </div>
+
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex justify-center mt-auto pt-6 pb-4">
+                <img
+                  src="../../assets/icons/Footer.png"
+                  style="width: 80%;"
+                />
+              </div>
+            </div>
+          </template>
+
+
+
+
+      <!-- CHRONOLOGY PAGES -->
+      <template
+        v-for="(chunk, pageIndex) in chronologyPages"
+        :key="'chronology-page-' + pageIndex"
+      >
+        <div
+          :id="`page-chron-${pageIndex + 1}`"
+          v-if="showThisPage(
+            othersOverflowPages.length +
+            pageIndex +
+            2
+          )"
+          class="bg-white border-t flex flex-col h-[297mm]"
+          style="
+            width: 100%;
+            max-width: 816px;
+            position: relative;
+            overflow: hidden;
+          "
+        >
+          <img
+            src="../../assets/icons/Header.png"
+            class="flex"
+            style="padding: 0 20px"
+          />
+
+          <div class="flex flex-col flex-1 ml-16 mt-8">
+            <div>
+              <p
+                class="font-bold text-left text-xs mt-2 mb-4"
+                style="letter-spacing: 3px;"
+              >
+                {{ sectionNumber('chronology') }}.&nbsp;&nbsp;CHRONOLOGY (APPLICATION PERIOD)
+              </p>
+
+              <table
+                v-if="chunk.length > 0"
+                class="w-11/12 border border-gray-300 table-fixed"
+                style="font-size: 10px;"
+              >
+                <thead>
+                  <tr>
+                    <th
+                      class="px-2 py-1 font-bold border border-gray-300 text-center w-1/4"
+                    >
+                      Date
+                    </th>
+
+                    <th
+                      class="px-2 py-1 font-bold border border-gray-300 text-center"
+                    >
+                      Remarks
+                    </th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  <tr
+                    v-for="(item, index) in chunk"
+                    :key="'chronology-' + pageIndex + '-' + index"
+                  >
+                    <td
+                      class="px-2 py-1 border border-gray-300 text-left align-top whitespace-pre-wrap break-words"
+                    >
+                      {{ item.date }}
+                    </td>
+
+                  <td
+                    class="
+                      px-2 py-1
+                      border border-gray-300
+                      text-justify
+                      align-top
+                      whitespace-pre-wrap
+                      break-words
+                    "
+                  >
+                    {{ item.remarks }}
+                  </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <p v-else class="text-xs text-gray-500">
+                No records available
+              </p>
+            </div>
+          </div>
+
+          <div class="flex justify-center mt-auto pt-6 pb-4">
+            <img
+              src="../../assets/icons/Footer.png"
+              style="width: 80%;"
+            />
+          </div>
+        </div>
+      </template>
 
     <!-- REQUIREMENT PAGES -->
     <template v-for="(reqChunk, pageIndex) in requirementPages" :key="'req-page-' + pageIndex">
     <div
           :id="`page-req-${pageIndex + 1}`"
-          v-if="showThisPage(chronologyOverflowPages.length + pageIndex + 2)"
+          v-if="showThisPage(
+            othersOverflowPages.length +
+            chronologyPages.length +
+            pageIndex +
+            2
+          )"
           class="bg-white border-t flex flex-col h-[297mm]"
           style="width: 100%; max-width: 816px; position: relative; overflow: hidden;"
         >
@@ -189,8 +291,8 @@
 
     <div class="flex flex-col flex-1 ml-16 mt-8">
       <div>
-        <p class="font-bold text-left text-xs mt-8 mb-4" style="letter-spacing: 3px;">
-          IV.  MANDATORY REQUIREMENTS
+        <p class="font-bold text-left text-xs mt-2 mb-4" style="letter-spacing: 3px;">
+          {{ sectionNumber('requirements') }}.&nbsp;&nbsp;MANDATORY REQUIREMENTS
         </p>
 
         <table class="w-11/12 border border-gray-300 table-fixed" style="font-size: 10px;">
@@ -202,32 +304,98 @@
               <th class="border px-2 py-1 align-middle font-bold" :style="viewMode ? 'width: 30%;' : 'width: 21%;'">Recommendation</th>
             </tr>
           </thead>
-          <tbody>
-            <tr v-for="(req, index) in reqChunk" :key="req.id || `req-${pageIndex}-${index}`">
-              <td class="px-2 py-2 border border-gray-300 text-left align-top whitespace-pre-wrap break-words leading-tight">
-                {{ getRequirementDisplayNumber(pageIndex, index) }}. {{ req.requirement_text }}
-              </td>
+            <tbody>
+              <template
+                v-for="(req, index) in reqChunk"
+                :key="req.id || `req-${pageIndex}-${index}`"
+              >
+                <!-- SECTION HEADER -->
+                  <tr
+                    v-if="req.row_type === 'header'"
+                    class="requirement-print-row bg-gray-200"
+                  >
+                  <td
+                    :colspan="viewMode ? 3 : 4"
+                    class="
+                      border border-gray-300
+                      px-2 py-2
+                      text-left font-bold uppercase
+                    "
+                  >
+                    {{ req.requirement_text }}
+                  </td>
+                </tr>
 
-              <td v-if="!viewMode" class="px-2 py-2 border border-gray-300 text-left align-top">
-                <div v-for="file in (req.uploads || [])" :key="file.id || file.file_name" class="whitespace-pre-wrap break-words leading-tight">
-                  *{{ file.file_name }}
-                </div>
-              </td>
+                <!-- NORMAL REQUIREMENT -->
+                <tr
+                  v-else
+                  class="requirement-print-row"
+                >
+                  <td
+                    class="
+                      border border-gray-300
+                      px-2 py-2
+                      text-left align-top
+                      whitespace-pre-wrap break-words leading-tight
+                    "
+                  >
+                    {{ getRequirementDisplayNumber(pageIndex, index) }}.
+                    {{ req.requirement_text }}
+                  </td>
 
-              <td class="px-2 py-2 border border-gray-300 text-left align-top whitespace-pre-wrap break-words leading-tight">
-                {{ req.remarks }}
-              </td>
+                  <td
+                    v-if="!viewMode"
+                    class="
+                      border border-gray-300
+                      px-2 py-2 text-left align-top
+                    "
+                  >
+                    <div
+                      v-for="file in (req.uploads || [])"
+                      :key="file.id || file.file_name"
+                      class="whitespace-pre-wrap break-words leading-tight"
+                    >
+                      *{{ file.file_name }}
+                    </div>
+                  </td>
 
-              <td class="px-2 py-2 border border-gray-300 text-left align-top whitespace-pre-wrap break-words leading-tight text-red-600">
-                {{ req.recommendation }}
-              </td>
-            </tr>
-            <tr v-if="reqChunk.length === 0">
-              <td :colspan="viewMode ? 3 : 4" class="px-2 py-2 border border-gray-300 text-center text-gray-500">
+                  <td
+                    class="
+                      border border-gray-300
+                      px-2 py-2
+                      text-left align-top
+                      whitespace-pre-wrap break-words leading-tight
+                    "
+                  >
+                    {{ req.remarks }}
+                  </td>
+
+                  <td
+                    class="
+                      border border-gray-300
+                      px-2 py-2
+                      text-left align-top
+                      whitespace-pre-wrap break-words
+                      leading-tight text-red-600
+                    "
+                  >
+                    {{ req.recommendation }}
+                  </td>
+                </tr>
+              </template>
+
+              <tr v-if="reqChunk.length === 0">
+                <td
+                  :colspan="viewMode ? 3 : 4"
+                  class="
+                    border border-gray-300
+                    px-2 py-2 text-center text-gray-500
+                  "
+                >
                   No requirements
-              </td>
-            </tr>
-          </tbody>
+                </td>
+              </tr>
+            </tbody>
         </table>
       </div>
     </div>
@@ -245,44 +413,96 @@
     <template v-for="(sumChunk, pageIndex) in summaryPages" :key="'sum-page-' + pageIndex">
       <div
         :id="`page-sum-${pageIndex + 1}`"
-        v-if="showThisPage(chronologyOverflowPages.length + requirementPages.length + pageIndex + 2)"
+        v-if="showThisPage(
+          othersOverflowPages.length +
+          chronologyPages.length +
+          requirementPages.length +
+          pageIndex +
+          2
+        )"
         class="bg-white border-t flex flex-col h-[297mm]"
         style="width: 100%; max-width: 816px; position: relative; overflow: hidden;"
       >
       <img src="../../assets/icons/Header.png" class="flex" style="padding: 0px 20px" />
 
-<div class="flex flex-col flex-1 ml-16">
-  <div>
-    <p class="font-bold text-left text-xs mt-8 mb-4" style="letter-spacing: 3px;">
-      V.  SUMMARY OF LACKING REQUIREMENTS
-    </p>
+  <div class="flex flex-col flex-1 ml-16">
+    <div>
+      <p class="font-bold text-left text-xs mt-8 mb-4" style="letter-spacing: 3px;">
+        {{ sectionNumber('summary') }}.&nbsp;&nbsp;SUMMARY OF LACKING REQUIREMENTS
+      </p>
 
-    <table class="w-11/12 border border-gray-300 table-fixed" style="font-size: 10px;">
-      <thead>
-        <tr class="text-center">
-          <th class="border px-2 py-1 align-middle font-bold" style="width: 50%;">Requirement</th>
-          <th class="border px-2 py-1 align-middle font-bold" style="width: 50%;">Recommendation or Lacking Submission</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="(req, index) in sumChunk" :key="'summary-' + pageIndex + '-' + index">
-          <td class="px-2 py-2 border border-gray-300 text-left align-top whitespace-pre-wrap break-words leading-tight">
-            {{ getSummaryDisplayNumber(pageIndex, index) }}. {{ req.requirement_text }}
-          </td>
-          <td class="px-2 py-2 border border-gray-300 text-left align-top whitespace-pre-wrap break-words leading-tight text-red-600">
-            {{ req.recommendation }}
-          </td>
-        </tr>
+      <table class="w-11/12 border border-gray-300 table-fixed" style="font-size: 10px;">
+        <thead>
+          <tr class="text-center">
+            <th class="border px-2 py-1 align-middle font-bold" style="width: 50%;">Requirement</th>
+            <th class="border px-2 py-1 align-middle font-bold" style="width: 50%;">Recommendation or Lacking Submission</th>
+          </tr>
+          </thead>
+          <tbody>
+            <template
+              v-for="(req, index) in sumChunk"
+              :key="'summary-' + pageIndex + '-' + index"
+            >
+              <!-- SUMMARY SECTION HEADER -->
+              <tr
+                v-if="req.row_type === 'header'"
+                class="bg-gray-200"
+              >
+                <td
+                  colspan="2"
+                  class="
+                    border border-gray-300
+                    px-2 py-2
+                    text-left font-bold uppercase
+                  "
+                >
+                  {{ req.requirement_text }}
+                </td>
+              </tr>
 
-        <tr v-if="sumChunk.length === 0">
-          <td colspan="2" class="px-2 py-2 border border-gray-300 text-center text-gray-500">
-            No summary items
-          </td>
-        </tr>
-      </tbody>
-    </table>
+              <!-- NORMAL SUMMARY REQUIREMENT -->
+              <tr v-else>
+                <td
+                  class="
+                    border border-gray-300
+                    px-2 py-2
+                    text-left align-top
+                    whitespace-pre-wrap break-words leading-tight
+                  "
+                >
+                  {{ getSummaryDisplayNumber(pageIndex, index) }}.
+                  {{ req.requirement_text }}
+                </td>
+
+                <td
+                  class="
+                    border border-gray-300
+                    px-2 py-2
+                    text-left align-top
+                    whitespace-pre-wrap break-words
+                    leading-tight text-red-600
+                  "
+                >
+                  {{ req.recommendation }}
+                </td>
+              </tr>
+            </template>
+
+            <tr v-if="sumChunk.length === 0">
+              <td
+                colspan="2"
+                class="
+                  border border-gray-300
+                  px-2 py-2 text-center text-gray-500
+                "
+              >
+                No summary items
+              </td>
+            </tr>
+          </tbody>
+      </table>
+    </div>
   </div>
-</div>
 
 <div class="flex justify-center mt-auto pt-6 pb-4">
 <img src="../../assets/icons/Footer.png" style="width: 80%;" />
@@ -297,7 +517,14 @@
     <template v-for="(sigPage, pageIndex) in statusSignaturePages" :key="'status-page-' + pageIndex">
   <div
     :id="pageIndex === 0 ? 'page-status' : `page-status-${pageIndex + 1}`"
-    v-if="showThisPage(chronologyOverflowPages.length + requirementPages.length + summaryPages.length + pageIndex + 2)"
+    v-if="showThisPage(
+      othersOverflowPages.length +
+      chronologyPages.length +
+      requirementPages.length +
+      summaryPages.length +
+      pageIndex +
+      2
+    )"
     class="bg-white border-t flex flex-col h-[297mm]"
     style="width: 100%; max-width: 816px; position: relative; overflow: hidden;"
   >
@@ -308,7 +535,7 @@
   <template v-if="pageIndex === 0">
     <div>
       <p class="font-bold text-left text-xs mt-8 mb-4" style="letter-spacing: 3px;">
-        VI.  STATUS OF THE APPLICATION
+        {{ sectionNumber('status') }}.&nbsp;&nbsp;STATUS OF THE APPLICATION
       </p>
 
       <table class="w-11/12 border border-gray-300 table-fixed" style="font-size: 10px;">
@@ -346,7 +573,7 @@
 
     <div>
       <p class="font-bold text-left text-xs mt-8 mb-4" style="letter-spacing: 3px;">
-        VII.  OVERALL REMARKS/ RECOMMENDATIONS
+        {{ sectionNumber('overall') }}.&nbsp;&nbsp;OVERALL REMARKS / RECOMMENDATIONS
       </p>
 
       <table class="w-11/12 border border-gray-300 table-fixed" style="font-size: 10px;">
@@ -373,7 +600,7 @@
   <!-- Signatures -->
   <div :class="pageIndex === 0 ? 'mt-8' : 'mt-12'">
     <p class="font-bold text-left text-xs mb-4" style="letter-spacing: 3px;">
-      <span v-if="pageIndex === 0">VIII.  </span>SIGNATURES
+      {{ sectionNumber('signature') }}.&nbsp;&nbsp;SIGNATURES
       <span v-if="statusSignaturePages.length > 1">
         ({{ pageIndex + 1 }} of {{ statusSignaturePages.length }})
       </span>
@@ -428,7 +655,7 @@
       v-if="!sigPage.prepared.length && !sigPage.received.length && !sigPage.receivedNoted.length"
       class="text-xs text-gray-500"
     >
-      No signatures
+      
     </div>
   </div>
 </div>
@@ -479,8 +706,17 @@
         </button>
       </div>
 
-      <button @click="downloadAllPDFs" class="bg-green-500 hover:bg-green-600 text-white px-6 py-2 rounded font-medium ml-auto">
-        📄 Download PDF
+      <button
+        type="button"
+        @click="downloadWord('initial', applicationType)"
+        :disabled="isDownloadingWord"
+        class="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-6 py-2 rounded"
+      >
+        {{
+          isDownloadingWord
+            ? 'Preparing Word...'
+            : 'Download Word'
+        }}
       </button>
     </div>
     </div>
@@ -499,6 +735,7 @@
 
     data() {
       return {
+        
         preparedBy: [],
         receivedBy: [],
         receivedNotedBy: [],
@@ -509,15 +746,66 @@
         currentPage: 1,
         forceRenderPages: false,
         viewMode: true,
+        isDownloadingWord: false,
         previewMode: 'single',  // New: 'all' | 'single'
       };
     },
 
     computed: {
-      
+
+    applicationType() {
+      const application = String(
+        this.detail?.application || ''
+      )
+        .trim()
+        .toLowerCase();
+
+      const aliases = {
+        ep: 'ep',
+        'exploration permit': 'ep',
+
+        ftta: 'ftaa',
+        ftaa: 'ftaa',
+        'financial or technical assistance agreement': 'ftaa',
+
+        mpsa: 'mpsa',
+        'mineral production sharing agreement': 'mpsa',
+
+        isg: 'isag',
+        isag: 'isag',
+        'industrial sand and gravel permit': 'isag',
+        'industrial sand and gravel': 'isag',
+
+        mpp: 'mpp',
+        'mineral processing permit': 'mpp',
+
+        otp: 'otp',
+        'ore transport permit': 'otp',
+
+        dmb: 'dmb',
+        'declaration of minahang bayan': 'dmb',
+
+        ssmc: 'ssmc',
+        'small-scale mining contract': 'ssmc',
+
+        mpl: 'mpl',
+        "mineral processor's license": 'mpl',
+        'mineral processor’s license': 'mpl',
+
+        amtrd: 'amtrd',
+        'accreditation as mineral trader, retailer, and dealer':
+          'amtrd',
+
+        moep: 'moep',
+        'mineral ore export permit': 'moep',
+      };
+
+      return aliases[application] || '';
+    },
       showAllPages() {
         return this.previewMode === 'all' || this.forceRenderPages;
       },
+
       chronologyItems() {
       return (this.chronology || [])
         .map((item, index) => ({
@@ -539,7 +827,16 @@
           type: 'main'
         });
 
-        this.chronologyOverflowPages.forEach((chunk, index) => {
+        this.othersOverflowPages.forEach((text, index) => {
+          pages.push({
+            id: `page-others-${index + 1}`,
+            type: 'others',
+            text,
+            index
+          });
+        });
+
+        this.chronologyPages.forEach((chunk, index) => {
           pages.push({
             id: `page-chron-${index + 1}`,
             type: 'chronology',
@@ -582,51 +879,68 @@
         return this.details[0] || {};
       },
 
-      chronologyPage1() {
-        return this.firstChronologyChunk;
+
+      othersPages() {
+        const text = this.formatOthers(this.detail.others);
+
+        return this.splitOthersIntoPages(text);
       },
 
-      chronologyOverflowPages() {
-        return this.remainingChronologyChunks;
+      mainOthersText() {
+        return this.othersPages[0] || '';
       },
 
-firstChronologyChunk() {
-        const firstPageMax = 12; // Conservative for page 1 space after headers
-        let chunk = [];
-        let weight = 0;
-
-        for (const item of this.chronologyItems) {
-          const itemWeight = this.estimateChronologyWeight(item);
-
-          if (weight + itemWeight > firstPageMax) break;
-
-          chunk.push(item);
-          weight += itemWeight;
-        }
-
-        console.log(`Page 1 chronology: ${chunk.length} items, weight: ${weight}/${firstPageMax}`);
-        return chunk;
+      othersOverflowPages() {
+        return this.othersPages.slice(1);
       },
 
-      remainingChronologyChunks() {
-        const remaining = this.chronologyItems.slice(this.firstChronologyChunk.length);
-        return this.chunkChronologyByWeight(remaining, 42);
+      chronologyPages() {
+        const chunks = this.chunkChronologyByWeight(
+          this.chronologyItems,
+          42
+        );
+
+        return chunks.length ? chunks : [[]];
       },
 
       requirementPages() {
-        const chunks = this.chunkRequirementsByWeight(this.requirements, 2600);
-        return chunks.length ? chunks : [[]];
-      },
-      summaryPages() {
-        const summaryItems = this.requirements.map((req) => ({
-            id: req.id,
-            requirement_text: req.requirement_text || '',
-            recommendation: req.recommendation || '',
-        }));
+        const chunks = this.chunkRequirementsByWeight(
+          this.requirements,
+          40
+        )
 
-        const chunks = this.chunkSummaryByWeight(summaryItems, 20);
-        return chunks.length ? chunks : [[]];
-        },
+        return chunks.length ? chunks : [[]]
+      },
+
+      summaryItems() {
+        return this.requirements.map(req => ({
+          id: req.id,
+
+          requirement_text:
+            req.requirement_text || '',
+
+          row_type:
+            req.row_type === 'header'
+              ? 'header'
+              : 'requirement',
+
+          recommendation:
+            req.row_type === 'header'
+              ? ''
+              : (req.recommendation || '')
+        }));
+      },
+
+      summaryPages() {
+        const chunks = this.chunkSummaryByWeight(
+          this.summaryItems,
+          50
+        );
+
+        return chunks.length
+          ? chunks
+          : [[]];
+      },
 
       statusSignaturePages() {
         const pages = this.buildStatusSignaturePages();
@@ -643,6 +957,299 @@ firstChronologyChunk() {
     },
 
     methods: {
+
+      async downloadWord(mode = 'initial', applicationType = '') {
+        const detailId =
+          this.$route.params.detail_id ||
+          this.detail_id;
+
+        if (!detailId) {
+          alert('Application ID is unavailable.');
+          return;
+        }
+
+        if (!applicationType) {
+          console.error(
+            'Unknown application:',
+            this.detail?.application
+          );
+
+          alert(
+            `Application type is unavailable: ${
+              this.detail?.application || 'blank'
+            }`
+          );
+
+          return;
+        }
+
+        this.isDownloadingWord = true;
+
+        try {
+          const response = await axios.get(
+            `${API_BASE_URL}/api/factsheets/${mode}/${applicationType}/${detailId}/word`,
+            {
+              responseType: 'blob',
+            }
+          );
+
+          const blob = new Blob([response.data], {
+            type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          });
+
+          const downloadUrl = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+
+          const tenementNumber = String(
+            this.detail?.tenement_number || detailId
+          ).replace(/[<>:"/\\|?*]+/g, '-');
+
+          link.href = downloadUrl;
+          link.download =
+            `${mode}-${applicationType}-${tenementNumber}.docx`;
+
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+
+          setTimeout(() => {
+            URL.revokeObjectURL(downloadUrl);
+          }, 30000);
+        } catch (error) {
+          console.error(
+            'Unable to download Word factsheet:',
+            error
+          );
+
+          alert('Unable to generate the Word factsheet.');
+        } finally {
+          this.isDownloadingWord = false;
+        }
+      },
+
+      toRoman(num) {
+        const roman = [
+          { value: 1000, symbol: 'M' },
+          { value: 900, symbol: 'CM' },
+          { value: 500, symbol: 'D' },
+          { value: 400, symbol: 'CD' },
+          { value: 100, symbol: 'C' },
+          { value: 90, symbol: 'XC' },
+          { value: 50, symbol: 'L' },
+          { value: 40, symbol: 'XL' },
+          { value: 10, symbol: 'X' },
+          { value: 9, symbol: 'IX' },
+          { value: 5, symbol: 'V' },
+          { value: 4, symbol: 'IV' },
+          { value: 1, symbol: 'I' },
+        ];
+
+        let result = '';
+
+        for (const item of roman) {
+          while (num >= item.value) {
+            result += item.symbol;
+            num -= item.value;
+          }
+        }
+
+        return result;
+      },
+
+
+      sectionNumber(section) {
+
+        const sections = [
+          'application',
+          'applicant',
+          'chronology',
+          'requirements',
+          'summary',
+          'status',
+          'overall',
+          'signature'
+        ];
+
+        const index = sections.indexOf(section);
+
+        return index >= 0
+          ? this.toRoman(index + 1)
+          : '';
+
+      },
+      getOthersParagraphs(value) {
+        if (
+          value === null ||
+          value === undefined ||
+          String(value).trim() === '' ||
+          String(value).trim().toLowerCase() === 'null'
+        ) {
+          return [];
+        }
+
+        const normalizedText = String(value)
+          .replace(/<br\s*\/?>/gi, '\n')
+          .replace(/\\r\\n/g, '\n')
+          .replace(/\\n/g, '\n')
+          .replace(/\\r/g, '\n')
+          .replace(/\r\n/g, '\n')
+          .replace(/\r/g, '\n')
+          .trim();
+
+        return normalizedText
+          // Two or more line breaks represent a new paragraph.
+          .split(/\n\s*\n+/)
+          .map(paragraph =>
+            paragraph
+              // Single line breaks inside a paragraph become spaces.
+              .replace(/\n+/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim()
+          )
+          .filter(Boolean);
+      },
+
+
+
+
+      calculateTotalArea(detail) {
+        const areaValues = [
+          detail.area_hectares,
+          detail.area_hectares1,
+          detail.area_hectares2,
+          detail.area_hectares3
+        ].filter(value => {
+          return (
+            value !== null &&
+            value !== undefined &&
+            String(value).trim() !== '' &&
+            String(value).trim().toLowerCase() !== 'null'
+          );
+        });
+
+        if (areaValues.length === 0) {
+          return '';
+        }
+
+        const total = areaValues.reduce((sum, value) => {
+          return sum + (parseFloat(value) || 0);
+        }, 0);
+
+        return Number.isInteger(total)
+          ? total
+          : parseFloat(total.toFixed(4));
+      },
+
+      splitOthersIntoPages(
+        value,
+        firstPageMaximumLines = 32,
+        continuationMaximumLines = 48,
+        approximateCharactersPerLine = 58
+        ) {
+        if (!value || !String(value).trim()) {
+          return [];
+        }
+
+        const text = String(value)
+          .replace(/\r\n/g, '\n')
+          .replace(/\r/g, '\n')
+          .trim();
+
+        const wrappedLines = [];
+
+        text.split('\n').forEach((paragraph) => {
+          const cleanParagraph = paragraph.trim();
+
+          if (!cleanParagraph) {
+            wrappedLines.push('');
+            return;
+          }
+
+          const words = cleanParagraph.split(/\s+/);
+          let currentLine = '';
+
+          words.forEach((word) => {
+            const proposedLine = currentLine
+              ? `${currentLine} ${word}`
+              : word;
+
+            if (proposedLine.length > approximateCharactersPerLine) {
+              if (currentLine) {
+                wrappedLines.push(currentLine);
+              }
+
+              currentLine = word;
+            } else {
+              currentLine = proposedLine;
+            }
+          });
+
+          if (currentLine) {
+            wrappedLines.push(currentLine);
+          }
+
+          // Preserve paragraph spacing.
+          wrappedLines.push('');
+        });
+
+        // Remove unnecessary empty line at the end.
+        while (
+          wrappedLines.length &&
+          wrappedLines[wrappedLines.length - 1] === ''
+        ) {
+          wrappedLines.pop();
+        }
+
+        const pages = [];
+        let currentIndex = 0;
+
+        if (wrappedLines.length > 0) {
+          pages.push(
+            wrappedLines
+              .slice(0, firstPageMaximumLines)
+              .join('\n')
+              .trim()
+          );
+
+          currentIndex = firstPageMaximumLines;
+        }
+
+        while (currentIndex < wrappedLines.length) {
+          pages.push(
+            wrappedLines
+              .slice(
+                currentIndex,
+                currentIndex + continuationMaximumLines
+              )
+              .join('\n')
+              .trim()
+          );
+
+          currentIndex += continuationMaximumLines;
+        }
+
+        return pages.filter(page => page !== '');
+      },
+
+      formatOthers(value) {
+        if (
+            value === null ||
+            value === undefined ||
+            String(value).trim() === '' ||
+            String(value).trim().toLowerCase() === 'null'
+        ) {
+            return '';
+        }
+
+        return String(value)
+            .replace(/<br\s*\/?>/gi, '\n')
+            .replace(/\\r\\n/g, '\n')
+            .replace(/\\n/g, '\n')
+            .replace(/\\r/g, '\n')
+            .replace(/\r\n/g, '\n')
+            .replace(/\r/g, '\n')
+            .trim();
+    },
       showThisPage(pageNum) {
         if (this.forceRenderPages) return true; // for PDF only
         return this.currentPage === pageNum;
@@ -722,89 +1329,219 @@ firstChronologyChunk() {
       },
 
       estimateRequirementWeight(req) {
-        const text1Lines = (req.requirement_text || '').split(/\n|(?<=.{50}) /g).length;
-        const text2Lines = (req.remarks || '').split(/\n|(?<=.{40}) /g).length;
-        const text3Lines = (req.recommendation || '').split(/\n|(?<=.{40}) /g).length;
-        const uploadLines = (req.uploads || []).length;
-        return Math.max(3, text1Lines + text2Lines + text3Lines + uploadLines);
-        },
+        // Section headers occupy only a short row
+        if (req.row_type === 'header') {
+          return 2
+        }
+
+        const estimateLines = (value, charactersPerLine) => {
+          const text = String(value || '')
+
+          if (!text.trim()) {
+            return 1
+          }
+
+          return text
+            .split(/\r?\n/)
+            .reduce((total, line) => {
+              const trimmedLine = line.trim()
+
+              return total + Math.max(
+                1,
+                Math.ceil(trimmedLine.length / charactersPerLine)
+              )
+            }, 0)
+        }
+
+        const requirementLines = estimateLines(
+          req.requirement_text,
+          42
+        )
+
+        const remarksLines = estimateLines(
+          req.remarks,
+          30
+        )
+
+        const recommendationLines = estimateLines(
+          req.recommendation,
+          30
+        )
+
+        const uploadLines = Math.max(
+          1,
+          (req.uploads || []).length * 2
+        )
+
+        // A table row's height follows its tallest column
+        return Math.max(
+          requirementLines,
+          remarksLines,
+          recommendationLines,
+          uploadLines
+        ) + 2
+      },
 
         estimateSummaryWeight(req) {
-        const text = (req.requirement_text || '') + (req.recommendation || '');
-        const len = text.length;
+          if (req.row_type === 'header') {
+            return 2;
+          }
 
-        if (len < 180) return 1;   // normal rows
-        if (len < 350) return 2;   // medium rows
-        return 3;                  // very long rows
+          const estimateLines = (value, charactersPerLine) => {
+            const text = String(value || '');
+
+            return text
+              .split(/\r?\n/)
+              .reduce((total, line) => {
+                const trimmedLine = line.trim();
+
+                return (
+                  total +
+                  Math.max(
+                    1,
+                    Math.ceil(trimmedLine.length / charactersPerLine)
+                  )
+                );
+              }, 0);
+          };
+
+          const requirementLines = estimateLines(
+            req.requirement_text,
+            52
+          );
+
+          const recommendationLines = estimateLines(
+            req.recommendation,
+            45
+          );
+
+          // Use whichever column needs more vertical space.
+          return Math.max(
+            requirementLines,
+            recommendationLines
+          ) + 2;
         },
 
-        estimateChronologyWeight(item) {
+    estimateChronologyWeight(item) {
           const remarks = item.remarks || '';
           const explicitLines = remarks.split('\n').length;
           const wrappedLines = Math.ceil(remarks.length / 110);
           return Math.max(2, Math.max(explicitLines, wrappedLines));
-        },
+    },
 
-chunkRequirementsByWeight(items, maxRowsPerPage = 6) {
-  const chunks = [];
-  let currentChunk = [];
-  let currentRows = 0;
+    chunkRequirementsByWeight(items, maxWeight = 40) {
+      const chunks = []
+      const groups = []
 
-  for (const item of items) {
-    const rows = this.estimateRequirementWeight(item);
+      /*
+      * Group every section header with the first requirement
+      * immediately following it.
+      */
+      for (let index = 0; index < items.length; index++) {
+        const item = items[index]
+        const nextItem = items[index + 1]
 
-    if (currentChunk.length > 0 && (currentRows + rows > maxRowsPerPage || currentChunk.length >= 8)) {
-      chunks.push(currentChunk);
-      currentChunk = [];
-      currentRows = 0;
-    }
+        if (
+          item.row_type === 'header' &&
+          nextItem &&
+          nextItem.row_type !== 'header'
+        ) {
+          groups.push([item, nextItem])
+          index++
+        } else {
+          groups.push([item])
+        }
+      }
 
-    currentChunk.push(item);
-    currentRows += rows;
-  }
+      let currentChunk = []
+      let currentWeight = 0
 
-  if (currentChunk.length) {
-    chunks.push(currentChunk);
-  }
+      for (const group of groups) {
+        const groupWeight = group.reduce(
+          (total, item) =>
+            total + this.estimateRequirementWeight(item),
+          0
+        )
 
-  console.log(`Requirements chunked: ${chunks.length} pages for ${items.length} items`);
-  return chunks.length ? chunks : [[]];
-},
+        if (
+          currentChunk.length > 0 &&
+          currentWeight + groupWeight > maxWeight
+        ) {
+          chunks.push(currentChunk)
+          currentChunk = []
+          currentWeight = 0
+        }
 
-chunkSummaryByWeight(items, maxRowsPerPage = 22) {
-  const chunks = [];
-  let currentChunk = [];
-  let currentRows = 0;
+        currentChunk.push(...group)
+        currentWeight += groupWeight
+      }
 
-  for (const item of items) {
-    const rows = this.estimateSummaryWeight(item);
+      if (currentChunk.length > 0) {
+        chunks.push(currentChunk)
+      }
 
-    if (currentChunk.length > 0 && currentRows + rows > maxRowsPerPage) {
-      chunks.push(currentChunk);
-      currentChunk = [];
-      currentRows = 0;
-    }
+      console.log(
+        `Requirements chunked: ${chunks.length} pages for ${items.length} items`
+      )
 
-    currentChunk.push(item);
-    currentRows += rows;
-  }
+      return chunks.length ? chunks : [[]]
+    },
 
-  if (currentChunk.length) {
-    chunks.push(currentChunk);
-  }
+    chunkSummaryByWeight(items, maxWeight = 50) {
+      const chunks = []
+      const groups = []
 
-  // Simple rebalance
-  if (chunks.length >= 2) {
-    const lastChunk = chunks[chunks.length - 1];
-    const prevChunk = chunks[chunks.length - 2];
+      /*
+      * Keep each section header with the first requirement
+      * following it.
+      */
+      for (let index = 0; index < items.length; index++) {
+        const item = items[index]
+        const nextItem = items[index + 1]
 
-    if (lastChunk.length <= 2 && prevChunk.length > 2) {
-      lastChunk.unshift(prevChunk.pop());
-    }
-  }
+        if (
+          item.row_type === 'header' &&
+          nextItem &&
+          nextItem.row_type !== 'header'
+        ) {
+          groups.push([item, nextItem])
+          index++
+        } else {
+          groups.push([item])
+        }
+      }
 
-  return chunks.length ? chunks : [[]];
-},
+      let currentChunk = []
+      let currentWeight = 0
+
+      for (const group of groups) {
+        const groupWeight = group.reduce(
+          (total, item) =>
+            total + this.estimateSummaryWeight(item),
+          0
+        )
+
+        if (
+          currentChunk.length > 0 &&
+          currentWeight + groupWeight > maxWeight
+        ) {
+          chunks.push(currentChunk)
+          currentChunk = []
+          currentWeight = 0
+        }
+
+        currentChunk.push(...group)
+        currentWeight += groupWeight
+      }
+
+      if (currentChunk.length > 0) {
+        chunks.push(currentChunk)
+      }
+
+      return chunks.length ? chunks : [[]]
+    },
+
+
     chunkChronologyByWeight(items, maxWeight = 42) {
       if (!items.length) return [];
 
@@ -880,19 +1617,71 @@ chunkSummaryByWeight(items, maxRowsPerPage = 22) {
       },
 
       getRequirementDisplayNumber(pageIndex, rowIndex) {
-        let count = 0;
-        for (let i = 0; i < pageIndex; i++) {
-          count += this.requirementPages[i].length;
+        /*
+        * Determine the item's absolute position in requirements.
+        */
+        let absoluteIndex = rowIndex;
+
+        for (let page = 0; page < pageIndex; page++) {
+          absoluteIndex += this.requirementPages[page].length;
         }
-        return count + rowIndex + 1;
+
+        let visibleNumber = 0;
+
+        for (
+          let index = 0;
+          index <= absoluteIndex;
+          index++
+        ) {
+          const row = this.requirements[index];
+
+          if (!row) {
+            continue;
+          }
+
+          /*
+          * Restart numbering after every section header.
+          */
+          if (row.row_type === 'header') {
+            visibleNumber = 0;
+            continue;
+          }
+
+          visibleNumber++;
+        }
+
+        return visibleNumber;
       },
 
       getSummaryDisplayNumber(pageIndex, rowIndex) {
-        let count = 0;
-        for (let i = 0; i < pageIndex; i++) {
-          count += this.summaryPages[i].length;
+        let absoluteIndex = rowIndex;
+
+        for (let page = 0; page < pageIndex; page++) {
+          absoluteIndex += this.summaryPages[page].length;
         }
-        return count + rowIndex + 1;
+
+        let visibleNumber = 0;
+
+        for (
+          let index = 0;
+          index <= absoluteIndex;
+          index++
+        ) {
+          const row = this.summaryItems[index];
+
+          if (!row) {
+            continue;
+          }
+
+          if (row.row_type === 'header') {
+            visibleNumber = 0;
+            continue;
+          }
+
+          visibleNumber++;
+        }
+
+        return visibleNumber;
       },
 
       async downloadAllPDFs() {
@@ -957,14 +1746,48 @@ chunkSummaryByWeight(items, maxRowsPerPage = 22) {
               ? requirementsResponse.data.data
               : [];
 
-          this.requirements = rawRequirements.map((req) => ({
-            id: req.id,
-            requirement_no: req.requirement_no,
-            requirement_text: req.requirement_text || '',
-            remarks: req.remarks || '',
-            recommendation: req.recommendation || '',
-            uploads: Array.isArray(req.uploads) ? req.uploads : [],
-          }));
+          this.requirements = rawRequirements
+            .map((req, index) => {
+              const rowType =
+                req.row_type === 'header'
+                  ? 'header'
+                  : 'requirement';
+
+              return {
+                id: req.id,
+
+                requirement_no:
+                  Number(req.requirement_no) || index + 1,
+
+                requirement_text:
+                  req.requirement_text || '',
+
+                row_type: rowType,
+
+                remarks:
+                  rowType === 'header'
+                    ? ''
+                    : (req.remarks || ''),
+
+                recommendation:
+                  rowType === 'header'
+                    ? ''
+                    : (req.recommendation || ''),
+
+                uploads:
+                  rowType === 'header'
+                    ? []
+                    : (
+                        Array.isArray(req.uploads)
+                          ? req.uploads
+                          : []
+                      )
+              };
+            })
+            .sort(
+              (a, b) =>
+                a.requirement_no - b.requirement_no
+            );
         } catch (error) {
           console.error('Error fetching requirements:', error);
           this.requirements = [];
@@ -1062,6 +1885,52 @@ chunkSummaryByWeight(items, maxRowsPerPage = 22) {
   </script>
 
   <style scoped>
+    .others-section {
+      display: block;
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #d1d5db;
+      box-sizing: border-box;
+    }
+    .others-continuation-section {
+      width: 100%;
+      min-height: 40px;
+      max-height: 225mm;
+      overflow: hidden;
+    }
+
+    .others-continuation-section .others-content {
+      width: 100%;
+      white-space: normal;
+      overflow-wrap: break-word;
+      word-break: normal;
+    }
+    .others-content {
+      display: block;
+      width: 100%;
+      max-width: none;
+      font-size: 10px;
+      line-height: 1.6;
+      box-sizing: border-box;
+    }
+
+    .others-paragraph {
+      display: block;
+      width: 100%;
+      margin: 0 0 10px 0;
+
+      text-align: justify;
+      text-justify: inter-word;
+
+      white-space: normal;
+      overflow-wrap: break-word;
+      word-break: normal;
+    }
+
+    .others-paragraph:last-child {
+      margin-bottom: 0;
+    }
+
   .signature-block {
     margin-bottom: 24px;
   }
@@ -1122,6 +1991,10 @@ chunkSummaryByWeight(items, maxRowsPerPage = 22) {
 
   /* Print/PDF pagination fixes */
   @media print {
+    .requirement-print-row {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    }
     .page1-chronology-table {
       page-break-inside: avoid !important;
       max-height: 140mm !important;
