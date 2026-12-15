@@ -7,27 +7,49 @@
       <UserBtn />
     </div>
 
-    <div class="flex justify-end items-center mt-5 px-4">
-      <label class="mr-2 text-sm font-medium text-gray-700">
-        Released Year:
-      </label>
-
-      <select
-        v-model="selectedReleasedYear"
-        class="p-3 text-sm text-gray-900 border border-gray-300 rounded-lg bg-gray-50 focus:ring-blue-500 focus:border-blue-500"
-      >
-        <option value="">All</option>
-
-        <option
-          v-for="year in availableReleasedYears"
-          :key="year"
-          :value="year"
-        >
-          {{ year }}
-        </option>
-      </select>
+    <!-- Unified dashboard filters -->
+    <div class="mx-4 mt-5 rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button type="button" @click="showDashboardFilters = !showDashboardFilters"
+          :aria-expanded="showDashboardFilters" aria-controls="dashboard-filters"
+          class="rounded-lg bg-green-800 px-4 py-2 font-medium text-white hover:bg-green-700">
+          Dashboard Filters ({{ activeFilterCount }}) {{ showDashboardFilters ? '▲' : '▼' }}
+        </button>
+        <button type="button" @click="resetDashboardFilters"
+          class="rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-100">
+          Reset Filters
+        </button>
+      </div>
+      <p v-if="ascLoading > 0" class="mt-2 text-sm text-gray-600">Loading application records…</p>
+      <p v-if="ascLoadErrors.length" class="mt-2 text-sm text-red-700">
+        Could not load {{ ascLoadErrors.join(', ') }} records. Results may be incomplete.
+      </p>
+      <div v-show="showDashboardFilters" id="dashboard-filters"
+        class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <fieldset v-for="group in dashboardFilterGroups" :key="group.key"
+          class="min-w-0 rounded-lg border border-gray-200 p-3">
+          <legend class="px-1 text-sm font-semibold text-gray-700">{{ group.label }}</legend>
+          <div class="max-h-44 overflow-y-auto space-y-2 text-sm">
+            <label class="flex items-center gap-2 cursor-pointer font-medium">
+              <input type="checkbox" :checked="dashboardFilters[group.key].length === 0"
+                @change="dashboardFilters[group.key] = []" /> All
+            </label>
+            <label v-for="option in group.options" :key="option"
+              class="flex items-start gap-2 cursor-pointer">
+              <input type="checkbox" :value="option" v-model="dashboardFilters[group.key]" class="mt-1" />
+              <span v-if="group.key === 'types'" class="mt-1 inline-block h-3 w-3 shrink-0 rounded-sm"
+                :style="{ backgroundColor: applicationColors[option] }"></span>
+              <span class="break-words">{{ option }}</span>
+            </label>
+            <p v-if="!group.options.length" class="text-gray-500">No options available</p>
+          </div>
+        </fieldset>
+      </div>
+      <p v-if="dashboardFilters.rivers.length" class="mt-2 text-xs text-gray-600">
+        River filters apply to ISAG and CSAG only; quarry records do not have a river field.
+      </p>
     </div>
-    
+
     <!-- Map and Chart Dashboard Section -->
     <div
       class="dashboard-grid"
@@ -39,10 +61,13 @@
         style="display: flex; flex-direction: column; min-width: 0; height: 640px; box-sizing: border-box; overflow: hidden;"
       >
         <h2 class="text-lg font-semibold text-green-800 mb-3">
-          Industrial Sand and Gravel (ISAG) Map
+          Area Status Clearance – Application Map
         </h2>
         <div class="dashboard-map-body" style="flex: 1; min-height: 0; min-width: 0; position: relative; isolation: isolate;">
-          <ISAGMap />
+          <ApplicationMap
+              :application-keys="filteredApplicationKeys"
+              @more-info="openApplicationDetails"
+          />
         </div>
       </div>
 
@@ -66,25 +91,18 @@
     <div class="flex bg-white justify-between items-start px-4 py-3">
       <div>
         <h2 class="text-xl font-semibold">
-          <template v-if="selectedReleasedYear">
-            There are {{ overallTotalSum }} total released Area Status Clearance
-            for {{ selectedReleasedYear }}.
-          </template>
-
-          <template v-else>
-            There are {{ overallTotalSum }} total released Area Status Clearance
-            for All Years.
-          </template>
+          {{ overallTotalSum }} released Area Status Clearance applications
+          {{ activeFilterCount ? 'matching the selected filters' : 'for all years' }}.
         </h2>
 
         <div class="flex flex-wrap gap-3 mt-3 text-sm font-medium">
-          <span class="bg-green-100 text-green-800 px-3 py-1 rounded-lg">
+          <span class="bg-pink-100 text-pink-700 px-3 py-1 rounded-lg">
             CSAG: {{ csagTotalSum }}
           </span>
           <span class="bg-blue-100 text-blue-800 px-3 py-1 rounded-lg">
             ISAG: {{ isagTotalSum }}
           </span>
-          <span class="bg-yellow-100 text-yellow-800 px-3 py-1 rounded-lg">
+          <span class="bg-red-100 text-red-700 px-3 py-1 rounded-lg">
             QUARRY: {{ quarryTotalSum }}
           </span>
         </div>
@@ -251,23 +269,29 @@ import axios from 'axios';
 import router from '../../router';
 import { API_BASE_URL } from '../../config'
 import ASCForm from "./ASC/ASCForm.vue";
-import ISAGMap from "./maps/ISAGMap.vue";
+import ApplicationMap from "./maps/ApplicationMap.vue";
 
 export default {
-  components: {
+components: {
     ASCForm,
-    ISAGMap,
+    ApplicationMap,
     Header,
     UserBtn,
     MonthBarChart,
     PieChart,
     pdf
-  },
+},
   data() {
     return {
       isDropdownASC: false,
       isDropdownDatabase: false,
-      selectedReleasedYear: '',
+      showDashboardFilters: true,
+      dashboardFilters: {
+        years: [], types: [], provinces: [], cities: [], rivers: []
+      },
+      applicationColors: { ISAG: '#2563eb', CSAG: '#FF10F0', QUARRY: '#ef4444' },
+      ascLoading: 3,
+      ascLoadErrors: [],
       searchQuery: '',
       isDropdownASCNew: false,
       showASCModal: false,
@@ -340,21 +364,46 @@ export default {
     };
   },
   computed: {
-    availableReleasedYears() {
-      const years = [
-        ...this.csag,
-        ...this.isag,
-        ...this.quarry
-      ]
-        .filter(item => {
-          if (!item.released) return false;
-
-          const date = new Date(item.released);
-          return !isNaN(date.getTime());
-        })
-        .map(item => new Date(item.released).getFullYear());
-
-      return [...new Set(years)].sort((a, b) => b - a);
+    // Each application has a category-specific ID; IDs may overlap across tables.
+    releasedAscRecords() {
+      return [
+        ...this.isag.map(item => ({ ...item, application_type: 'ISAG' })),
+        ...this.csag.map(item => ({ ...item, application_type: 'CSAG' })),
+        ...this.quarry.map(item => ({ ...item, application_type: 'QUARRY' }))
+      ].filter(item => item.released && !isNaN(new Date(item.released).getTime()));
+    },
+    dashboardFilterGroups() {
+      const records = this.releasedAscRecords;
+      const distinct = values => [...new Set(values.filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b));
+      return [
+        { key: 'years', label: 'Released Year', options: distinct(records.map(item =>
+            String(new Date(item.released).getFullYear()))).sort((a, b) => Number(b) - Number(a)) },
+        { key: 'types', label: 'Application Type', options: ['ISAG', 'CSAG', 'QUARRY'] },
+        { key: 'provinces', label: 'Province', options: distinct(records.map(item => this.filterText(item.province))) },
+        { key: 'cities', label: 'City/Municipality', options: distinct(records.map(item => this.filterText(item.city_municipality))) },
+        { key: 'rivers', label: 'River', options: distinct(records.filter(item => item.application_type !== 'QUARRY')
+            .map(item => this.filterText(item.river))) }
+      ];
+    },
+    activeFilterCount() {
+      return Object.values(this.dashboardFilters).reduce((sum, values) => sum + values.length, 0);
+    },
+    filteredAscRecords() {
+      const f = this.dashboardFilters;
+      const matches = (selected, value) => !selected.length || selected.includes(value);
+      return this.releasedAscRecords.filter(item =>
+        matches(f.years, String(new Date(item.released).getFullYear())) &&
+        matches(f.types, item.application_type) &&
+        matches(f.provinces, this.filterText(item.province)) &&
+        matches(f.cities, this.filterText(item.city_municipality)) &&
+        (!f.rivers.length || (item.application_type !== 'QUARRY' &&
+          matches(f.rivers, this.filterText(item.river))))
+      );
+    },
+    filteredApplicationKeys() {
+      return this.filteredAscRecords.filter(item => item.id != null)
+        .map(item => `${item.application_type}:${item.id}`);
     },
     isCrossViewer() {
       const own = (localStorage.getItem('section') || '').toLowerCase()
@@ -632,7 +681,7 @@ export default {
     },
 
     csagTotals() {
-      return this.calculateTotals(this.csag);
+      return this.calculateTotals(this.filteredAscRecords.filter(item => item.application_type === 'CSAG'));
     },
     csagTotalSum() {
       return this.csagTotals.totalSum;
@@ -645,7 +694,7 @@ export default {
     },
 
     isagTotals() {
-      return this.calculateTotals(this.isag);
+      return this.calculateTotals(this.filteredAscRecords.filter(item => item.application_type === 'ISAG'));
     },
     isagTotalSum() {
       return this.isagTotals.totalSum;
@@ -658,7 +707,7 @@ export default {
     },
 
     quarryTotals() {
-      return this.calculateTotals(this.quarry);
+      return this.calculateTotals(this.filteredAscRecords.filter(item => item.application_type === 'QUARRY'));
     },
     quarryTotalSum() {
       return this.quarryTotals.totalSum;
@@ -676,12 +725,6 @@ export default {
 
     overallTotalSum() {
       return this.csagTotalSum + this.isagTotalSum + this.quarryTotalSum;
-    },
-
-    activeReleasedYear() {
-      return this.selectedReleasedYear
-        ? Number(this.selectedReleasedYear)
-        : null;
     },
 
     combinedMonthlyTotals() {
@@ -714,7 +757,7 @@ export default {
     },
 
     pieChartKey() {
-      return `${this.activeReleasedYear}-${JSON.stringify(
+      return `${JSON.stringify(this.dashboardFilters)}-${JSON.stringify(
         this.combinedProvinceData
       )}`;
     },
@@ -735,6 +778,12 @@ export default {
   },
 
   methods: {
+    filterText(value) {
+      return String(value ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
+    },
+    resetDashboardFilters() {
+      this.dashboardFilters = { years: [], types: [], provinces: [], cities: [], rivers: [] };
+    },
     highlightIsagRow(event) {
         this.highlightedIsagId = String(event.detail.mmdisId)
 
@@ -749,13 +798,29 @@ export default {
           this.highlightedIsagId = null
         }, 3000)
     },
-    openIsagDetails(event) {
-      const id = event.detail?.mmdisId;
-      if (id == null || id === '') return;
-      this.$router.push({
-        path: '/mlss/ISAG',
-        query: { highlight: String(id) }
-      });
+
+    openApplicationDetails(properties) {
+        const id = properties?.mmdis_id;
+        const type = properties?.application_type;
+
+        if (id == null || id === '') return;
+
+        const routes = {
+            ISAG: '/mlss/ISAG',
+            CSAG: '/mlss/CSAG',
+            QUARRY: '/mlss/MQUARRY'
+        };
+
+        const path = routes[type];
+
+        if (!path) return;
+
+        this.$router.push({
+            path: path,
+            query: {
+                highlight: String(id)
+            }
+        });
     },
 
     
@@ -810,16 +875,6 @@ export default {
 
         if (isNaN(releaseDate.getTime())) return;
 
-        const releaseYear = releaseDate.getFullYear();
-
-        // Apply the year filter only when a year is selected.
-        if (
-          this.selectedReleasedYear &&
-          releaseYear !== Number(this.selectedReleasedYear)
-        ) {
-          return;
-        }
-
         totalSum++;
         monthlyData[releaseDate.getMonth()]++;
 
@@ -872,12 +927,18 @@ export default {
       router.push('/mlss/MTM');
     },
     fetchData(endpoint, variable) {
+      const isAsc = ['csag', 'isag', 'quarry'].includes(variable);
       axios.get(`${API_BASE_URL}/api/${endpoint}`)
         .then(response => {
+          if (!Array.isArray(response.data)) throw new Error('Expected an array of records');
           this[variable] = response.data;
         })
         .catch(error => {
+          if (isAsc) this.ascLoadErrors.push(endpoint.toUpperCase());
           console.error(`Error fetching ${endpoint.toUpperCase()}:`, error);
+        })
+        .finally(() => {
+          if (isAsc) this.ascLoading--;
         });
     },
     fetchCSAG() {
@@ -891,16 +952,12 @@ export default {
     }
   },
   mounted() {
-    this.fetchCSAG();
-    this.fetchISAG();
-    this.fetchQUARRY();
-    this.fetchMOEP();
-    window.addEventListener('isag-more-info', this.openIsagDetails);
-    
+      this.fetchCSAG();
+      this.fetchISAG();
+      this.fetchQUARRY();
+      this.fetchMOEP();
   },
-  beforeUnmount() {
-    window.removeEventListener('isag-more-info', this.openIsagDetails);
-  },
+
 };
 </script>
 
